@@ -1,0 +1,350 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DHT22 Environment Monitoring</title>
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="brand-icon">D</div>
+            <div>
+                <h2>DHT22</h2>
+                <span>Monitoring System</span>
+            </div>
+        </div>
+
+        <div class="menu-label">MENU UTAMA</div>
+
+        <nav class="navigation">
+            <a href="#overview" class="nav-item active">
+                <span>▦</span> Dashboard
+            </a>
+            <a href="#charts" class="nav-item">
+                <span>⌁</span> Monitoring
+            </a>
+            <a href="#history" class="nav-item">
+                <span>▤</span> Data History
+            </a>
+            <a href="#statistics" class="nav-item">
+                <span>▥</span> Statistics
+            </a>
+        </nav>
+
+        <div class="menu-label secondary-label">PREFERENCES</div>
+
+        <nav class="navigation">
+            <a href="#settings" class="nav-item">
+                <span>⚙</span> Settings
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="profile-avatar">MD</div>
+            <div class="profile-info">
+                <strong>M. Dhafin</strong>
+                <span>Electrical Engineering</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- HEADER -->
+        <header class="topbar">
+            <div>
+                <div class="breadcrumb">Monitoring / Dashboard</div>
+                <h1>Environment Overview</h1>
+                <p>Monitoring suhu dan kelembapan lingkungan secara berkala.</p>
+            </div>
+
+            <div class="header-actions">
+                <div class="connection-badge" id="connectionBadge">
+                    <span class="status-dot"></span>
+                    <span id="connectionText">Simulation Mode</span>
+                </div>
+
+                <button class="theme-button" id="themeToggle" title="Ganti tema">
+                    ☾
+                </button>
+            </div>
+        </header>
+
+        <!-- OVERVIEW -->
+        <section id="overview">
+            <div class="section-heading">
+                <div>
+                    <h2>Overview</h2>
+                    <p>Ringkasan kondisi lingkungan terbaru.</p>
+                </div>
+
+                <div class="mode-control">
+                    <label for="dataMode">Data Source</label>
+                    <select id="dataMode">
+                        <option value="simulation">Simulation</option>
+                        <option value="api">API Device</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- STAT CARDS -->
+            <div class="stats-grid">
+
+                <div class="stat-card temperature-card">
+                    <div class="stat-top">
+                        <span>Temperature</span>
+                        <div class="stat-icon temp-icon">°C</div>
+                    </div>
+
+                    <div class="stat-value" id="currentTemp">-- °C</div>
+                    <div class="stat-description">
+                        Suhu terbaru
+                    </div>
+                    <div class="stat-bottom">
+                        <span>●</span> DHT22 Sensor
+                    </div>
+                </div>
+
+                <div class="stat-card humidity-card">
+                    <div class="stat-top">
+                        <span>Humidity</span>
+                        <div class="stat-icon humidity-icon">%</div>
+                    </div>
+
+                    <div class="stat-value" id="currentHumidity">-- %</div>
+                    <div class="stat-description">
+                        Kelembapan terbaru
+                    </div>
+                    <div class="stat-bottom">
+                        <span>●</span> DHT22 Sensor
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>Average Temperature</span>
+                        <div class="stat-icon">∿</div>
+                    </div>
+
+                    <div class="stat-value" id="averageTemp">-- °C</div>
+                    <div class="stat-description">
+                        Rata-rata suhu
+                    </div>
+                    <div class="stat-bottom">
+                        Berdasarkan data terfilter
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>Average Humidity</span>
+                        <div class="stat-icon">◉</div>
+                    </div>
+
+                    <div class="stat-value" id="averageHumidity">-- %</div>
+                    <div class="stat-description">
+                        Rata-rata kelembapan
+                    </div>
+                    <div class="stat-bottom">
+                        Berdasarkan data terfilter
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- FILTER -->
+        <section class="filter-section">
+            <div>
+                <h3>Measurement Period</h3>
+                <p>Atur rentang tanggal pengamatan.</p>
+            </div>
+
+            <div class="filter-controls">
+                <input type="date" id="startDate">
+                <span>to</span>
+                <input type="date" id="endDate">
+
+                <button class="btn-primary" id="applyFilter">
+                    Apply Filter
+                </button>
+
+                <button class="btn-secondary" id="resetFilter">
+                    Reset
+                </button>
+            </div>
+        </section>
+
+        <!-- CHARTS -->
+        <section id="charts" class="charts-grid">
+
+            <div class="panel chart-panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>Temperature Trend</h3>
+                        <p>Perubahan suhu lingkungan</p>
+                    </div>
+                    <span class="chart-unit">°C</span>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="temperatureChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel chart-panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>Humidity Trend</h3>
+                        <p>Perubahan kelembapan lingkungan</p>
+                    </div>
+                    <span class="chart-unit">% RH</span>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="humidityChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- STATISTICS -->
+        <section id="statistics" class="panel statistics-panel">
+            <div class="panel-header">
+                <div>
+                    <h3>Measurement Statistics</h3>
+                    <p>Statistik berdasarkan rentang tanggal terpilih</p>
+                </div>
+            </div>
+
+            <div class="statistics-grid">
+                <div class="statistics-item">
+                    <span>Minimum Temperature</span>
+                    <strong id="minTemp">-- °C</strong>
+                </div>
+
+                <div class="statistics-item">
+                    <span>Maximum Temperature</span>
+                    <strong id="maxTemp">-- °C</strong>
+                </div>
+
+                <div class="statistics-item">
+                    <span>Minimum Humidity</span>
+                    <strong id="minHumidity">-- %</strong>
+                </div>
+
+                <div class="statistics-item">
+                    <span>Maximum Humidity</span>
+                    <strong id="maxHumidity">-- %</strong>
+                </div>
+
+                <div class="statistics-item">
+                    <span>Total Measurements</span>
+                    <strong id="totalMeasurements">0</strong>
+                </div>
+
+                <div class="statistics-item">
+                    <span>Last Timestamp</span>
+                    <strong id="lastTimestamp">--</strong>
+                </div>
+            </div>
+        </section>
+
+        <!-- HISTORY TABLE -->
+        <section id="history" class="panel history-panel">
+            <div class="panel-header history-header">
+                <div>
+                    <h3>Measurement History</h3>
+                    <p>Riwayat pembacaan sensor DHT22</p>
+                </div>
+
+                <button class="btn-primary" id="exportCSV">
+                    ↓ Export CSV
+                </button>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Timestamp</th>
+                            <th>Temperature</th>
+                            <th>Humidity</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="historyBody">
+                        <tr>
+                            <td colspan="5" class="empty-state">
+                                Menunggu data pengukuran...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-footer">
+                <span id="tableInfo">0 data ditampilkan</span>
+            </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="settings" class="panel settings-panel">
+            <div class="panel-header">
+                <div>
+                    <h3>Connection Settings</h3>
+                    <p>Konfigurasi sumber data API.</p>
+                </div>
+            </div>
+
+            <div class="settings-content">
+                <label for="apiUrl">API Endpoint</label>
+                <input
+                    type="url"
+                    id="apiUrl"
+                    placeholder="http://localhost:5000/api/readings"
+                >
+
+                <button class="btn-primary" id="saveApi">
+                    Save API Configuration
+                </button>
+
+                <p class="settings-note">
+                    Gunakan alamat API server yang menyediakan data
+                    pembacaan sensor DHT22.
+                </p>
+            </div>
+        </section>
+
+        <!-- FOOTER -->
+        <footer class="footer">
+            <div>
+                DHT22 Environment Monitoring System
+                <span> | Developed by M. Dhafin Taufiqurrahman</span>
+            </div>
+            <div>Electrical Engineering</div>
+        </footer>
+
+    </main>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/dashboard.js"></script>
+
+</body>
+</html>

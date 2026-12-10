@@ -1,4 +1,3 @@
-
 /* =====================================
    FIREBASE AUTHENTICATION
 ===================================== */
@@ -14,26 +13,13 @@ import {
     stopTimers
 } from "./dashboard.js";
 
-import {
-    loadSidebar
-} from "./sidebar.js";
+import { loadSidebar } from "./sidebar.js";
 
-
-/* =====================================
-   LOGIN CONFIGURATION
-===================================== */
-
-// Username khusus kelompok
+/* LOGIN CONFIGURATION */
 const GROUP_USERNAME = "DaboTeam";
-
-// Ganti dengan EMAIL FIREBASE LAMA yang masih digunakan
 const FIREBASE_LOGIN_EMAIL = "muhammaddhafintaufiqurahman@gmail.com";
 
-
-/* =====================================
-   ELEMENTS
-===================================== */
-
+/* ELEMENTS */
 const loginForm = document.getElementById("loginForm");
 const loginUsername = document.getElementById("loginUsername");
 const loginPassword = document.getElementById("loginPassword");
@@ -42,11 +28,7 @@ const loginButton = document.getElementById("loginButton");
 
 let dashboardInitialized = false;
 
-
-/* =====================================
-   LOAD SIDEBAR
-===================================== */
-
+/* LOAD SIDEBAR ONCE */
 const sidebarReady = loadSidebar()
     .then(() => true)
     .catch(error => {
@@ -54,20 +36,12 @@ const sidebarReady = loadSidebar()
         return false;
     });
 
-
-/* =====================================
-   AUTH STATE
-===================================== */
-
-observeAuth(async (user) => {
-
+/* AUTH STATE */
+observeAuth(async user => {
     if (user) {
-
         document.body.classList.add("authenticated");
 
-        if (loginError) {
-            loginError.textContent = "";
-        }
+        if (loginError) loginError.textContent = "";
 
         await sidebarReady;
 
@@ -77,143 +51,80 @@ observeAuth(async (user) => {
         }
 
         console.log("User authenticated:", user.email);
-
     } else {
-
         document.body.classList.remove("authenticated");
-
         stopTimers();
-
         dashboardInitialized = false;
-
         loginForm?.reset();
-
         console.log("User belum login.");
-
     }
-
 });
 
+/* LOGIN */
+loginForm?.addEventListener("submit", async event => {
+    event.preventDefault();
 
-/* =====================================
-   LOGIN WITH USERNAME
-===================================== */
+    const username = loginUsername?.value.trim();
+    const password = loginPassword?.value ?? "";
 
-if (loginForm) {
+    if (!username || !password) {
+        if (loginError) loginError.textContent = "Masukkan username dan password.";
+        return;
+    }
 
-    loginForm.addEventListener("submit", async (event) => {
+    if (username !== GROUP_USERNAME) {
+        if (loginError) loginError.textContent = "Username atau password salah.";
+        return;
+    }
 
-        event.preventDefault();
+    if (loginError) loginError.textContent = "";
 
-        const username = loginUsername?.value.trim();
-        const password = loginPassword?.value;
+    if (loginButton) {
+        loginButton.disabled = true;
+        loginButton.textContent = "Signing in...";
+    }
 
-        // Validasi input
-        if (!username || !password) {
+    try {
+        await loginUser(FIREBASE_LOGIN_EMAIL, password);
+        console.log("Login berhasil.");
+    } catch (error) {
+        console.error("Login error:", error);
 
-            loginError.textContent =
-                "Masukkan username dan password.";
+        const errorMessages = {
+            "auth/invalid-credential": "Username atau password salah.",
+            "auth/user-not-found": "Username atau password salah.",
+            "auth/wrong-password": "Username atau password salah.",
+            "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
+            "auth/network-request-failed": "Koneksi internet bermasalah.",
+            "auth/operation-not-allowed": "Metode login Firebase belum diaktifkan.",
+            "auth/invalid-api-key": "Konfigurasi Firebase API Key tidak valid.",
+            "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "API Key Firebase tidak valid. Periksa konfigurasi Firebase."
+        };
 
-            return;
-        }
-
-        // Validasi username kelompok
-        if (username !== GROUP_USERNAME) {
-
-            loginError.textContent =
-                "Username atau password salah.";
-
-            return;
-        }
-
-        loginError.textContent = "";
-
-        if (loginButton) {
-            loginButton.disabled = true;
-            loginButton.textContent = "Signing in...";
-        }
-
-        try {
-
-            // Firebase tetap menggunakan email internal
-            await loginUser(
-                FIREBASE_LOGIN_EMAIL,
-                password
-            );
-
-            console.log("Login berhasil.");
-
-        } catch (error) {
-
-            console.error("Login error:", error);
-
-            const errorMessages = {
-
-                "auth/invalid-credential":
-                    "Username atau password salah.",
-
-                "auth/user-not-found":
-                    "Username atau password salah.",
-
-                "auth/wrong-password":
-                    "Username atau password salah.",
-
-                "auth/too-many-requests":
-                    "Terlalu banyak percobaan. Coba lagi nanti.",
-
-                "auth/network-request-failed":
-                    "Koneksi internet bermasalah.",
-
-                "auth/operation-not-allowed":
-                    "Metode login Firebase belum diaktifkan.",
-
-                "auth/invalid-api-key":
-                    "Konfigurasi Firebase API Key tidak valid."
-
-            };
-
+        if (loginError) {
             loginError.textContent =
                 errorMessages[error.code] ||
-                "Login gagal. Silakan coba kembali.";
-
-        } finally {
-
-            if (loginButton) {
-                loginButton.disabled = false;
-                loginButton.textContent = "Sign In";
-            }
-
+                "Login gagal. Periksa konfigurasi dan koneksi Firebase.";
         }
+    } finally {
+        if (loginButton) {
+            loginButton.disabled = false;
+            loginButton.textContent = "Sign In";
+        }
+    }
+});
 
-    });
-
-}
-
-
-/* =====================================
-   LOGOUT
-===================================== */
-
+/* LOGOUT */
 sidebarReady.then(() => {
-
     const logoutButton = document.getElementById("logoutButton");
 
     logoutButton?.addEventListener("click", async () => {
-
         try {
-
             await logoutUser();
-
             console.log("Logout berhasil.");
-
         } catch (error) {
-
             console.error("Logout error:", error);
-
             alert("Gagal logout. Silakan coba kembali.");
-
         }
-
     });
-
 });

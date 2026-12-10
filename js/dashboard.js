@@ -1,88 +1,69 @@
 import { initializeSidebar } from "./sidebar.js";
-import { getFirebaseReadings } from "./firebase.js";
+import { APIManager } from "./api.js";
+import {
+    getFirebaseReadings,
+    deleteFirebaseReading
+} from "./firebase.js";
 
 /* =========================================
    DHT22 DASHBOARD CONTROLLER
 ========================================= */
 
 let allReadings = [];
-
-let simulationTimer = null;
 let apiTimer = null;
 let firebaseTimer = null;
 
-const SIMULATION_INTERVAL = 5 * 60 * 1000;
-const API_REFRESH_INTERVAL = 30 * 1000;
-const FIREBASE_REFRESH_INTERVAL = 30 * 1000;
-
-let simulationTime = new Date();
+const API_REFRESH_INTERVAL = 30000;
+const FIREBASE_REFRESH_INTERVAL = 30000;
 
 const $ = id => document.getElementById(id);
 
-
-/* =========================================
-   SIMULATION DATA
-========================================= */
-
-function generateSimulationData() {
-
-    const temperature = 28 + Math.random() * 4;
-    const humidity = 65 + Math.random() * 20;
-
-    return {
-        timestamp: simulationTime.toISOString(),
-        temperature: Number(temperature.toFixed(1)),
-        humidity: Number(humidity.toFixed(1))
-    };
-}
-
-
-function startSimulation() {
-
-    stopTimers();
-
-    allReadings = [];
-    simulationTime = new Date();
-
-    // Membuat 24 data awal dengan interval 5 menit.
-    for (let i = 23; i >= 0; i--) {
-
-        const reading = generateSimulationData();
-
-        reading.timestamp = new Date(
-            simulationTime.getTime() - i * 5 * 60 * 1000
-        ).toISOString();
-
-        allReadings.push(reading);
+/* TIMESTAMP HELPERS */
+function timestampMs(value) {
+    if (typeof value === "number" || /^\d+$/.test(String(value))) {
+        return Number(value);
     }
-
-    simulationTime = new Date();
-
-    updateDashboard();
-
-    // Menambahkan satu data setiap 5 menit.
-    simulationTimer = setInterval(() => {
-
-        simulationTime = new Date(
-            simulationTime.getTime() + 5 * 60 * 1000
-        );
-
-        allReadings.push(generateSimulationData());
-
-        updateDashboard();
-
-    }, SIMULATION_INTERVAL);
-
-    setConnectionStatus("Simulation Mode", true);
+    return Date.parse(value);
 }
 
+function getWibDateKey(value) {
+    const date = new Date(timestampMs(value));
+    if (Number.isNaN(date.getTime())) return "";
+
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).formatToParts(date);
+
+    const part = type => parts.find(item => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function formatWib(value) {
+    const date = new Date(timestampMs(value));
+    if (Number.isNaN(date.getTime())) return "";
+
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23"
+    }).formatToParts(date);
+
+    const part = type => parts.find(item => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`;
+}
 
 /* =========================================
-   API MODE
+   API MODE (OPTIONAL)
 ========================================= */
-
 async function loadAPIData() {
-
     const url = localStorage.getItem("dht22_api_url");
 
     if (!url) {
@@ -91,96 +72,50 @@ async function loadAPIData() {
     }
 
     try {
-
-        const readings = await APIManager.getReadings(url);
-
-        allReadings = Array.isArray(readings)
-            ? readings
-            : [];
-
+        allReadings = await APIManager.getReadings(url);
         updateDashboard();
-
         setConnectionStatus("API Connected", true);
-
     } catch (error) {
-
         console.error("API error:", error);
-
         setConnectionStatus("API Disconnected", false);
     }
 }
 
-
 function startAPI() {
-
     stopTimers();
-
     allReadings = [];
-
     updateDashboard();
-
     loadAPIData();
-
-    apiTimer = setInterval(() => {
-        loadAPIData();
-    }, API_REFRESH_INTERVAL);
+    apiTimer = setInterval(loadAPIData, API_REFRESH_INTERVAL);
 }
 
-
 /* =========================================
-   FIREBASE MODE
+   FIREBASE MODE (DEFAULT)
 ========================================= */
-
 async function loadFirebaseData() {
-
     try {
-
         const readings = await getFirebaseReadings();
-
-        allReadings = Array.isArray(readings)
-            ? readings
-            : [];
-
+        allReadings = Array.isArray(readings) ? readings : [];
         updateDashboard();
-
         setConnectionStatus("Firebase Connected", true);
-
     } catch (error) {
-
         console.error("Firebase error:", error);
-
         setConnectionStatus("Firebase Disconnected", false);
     }
 }
 
-
 function startFirebase() {
-
     stopTimers();
-
     allReadings = [];
-
     updateDashboard();
-
     loadFirebaseData();
-
-    firebaseTimer = setInterval(() => {
-        loadFirebaseData();
-    }, FIREBASE_REFRESH_INTERVAL);
+    firebaseTimer = setInterval(loadFirebaseData, FIREBASE_REFRESH_INTERVAL);
 }
-
 
 /* =========================================
    TIMER CONTROL
 ========================================= */
-
 function stopTimers() {
-
-    if (simulationTimer !== null) {
-        clearInterval(simulationTimer);
-        simulationTimer = null;
-    }
-
     if (apiTimer !== null) {
         clearInterval(apiTimer);
         apiTimer = null;
@@ -192,26 +127,18 @@ function stopTimers() {
     }
 }
 
-
 /* =========================================
    CONNECTION STATUS
 ========================================= */
-
 function setConnectionStatus(message, connected) {
-
     const text = $("connectionText");
     const badge = $("connectionBadge");
 
-    if (text) {
-        text.textContent = message;
-    }
+    if (text) text.textContent = message;
 
     if (badge) {
-
         badge.dataset.connected = String(Boolean(connected));
-
         const dot = badge.querySelector(".status-dot");
-
         if (dot) {
             dot.style.background = connected
                 ? "var(--success)"
@@ -220,221 +147,169 @@ function setConnectionStatus(message, connected) {
     }
 }
 
-
 /* =========================================
-   DATE FILTER
+   DATE FILTER (WIB)
 ========================================= */
-
 function getFilteredReadings() {
-
     const start = $("startDate")?.value || "";
     const end = $("endDate")?.value || "";
 
     return allReadings.filter(item => {
-
-        const date = new Date(item.timestamp);
-
-        if (Number.isNaN(date.getTime())) {
-            return false;
-        }
-
-        const localDate = [
-            date.getFullYear(),
-            String(date.getMonth() + 1).padStart(2, "0"),
-            String(date.getDate()).padStart(2, "0")
-        ].join("-");
-
-        if (start && localDate < start) {
-            return false;
-        }
-
-        if (end && localDate > end) {
-            return false;
-        }
-
+        const dateKey = getWibDateKey(item.timestamp);
+        if (!dateKey) return false;
+        if (start && dateKey < start) return false;
+        if (end && dateKey > end) return false;
         return true;
     });
 }
 
-
 /* =========================================
    STATISTICS
 ========================================= */
-
 function updateStatistics(data) {
-
-    if (data.length === 0) {
-
-        [
-            "averageTemp",
-            "averageHumidity",
-            "minTemp",
-            "maxTemp",
-            "minHumidity",
-            "maxHumidity"
-        ].forEach(id => {
-
-            if ($(id)) {
-                $(id).textContent = "--";
-            }
-
-        });
-
-        if ($("totalMeasurements")) {
-            $("totalMeasurements").textContent = "0";
-        }
-
-        if ($("lastTimestamp")) {
-            $("lastTimestamp").textContent = "--";
-        }
-
-        if ($("currentTemp")) {
-            $("currentTemp").textContent = "-- °C";
-        }
-
-        if ($("currentHumidity")) {
-            $("currentHumidity").textContent = "-- %";
-        }
-
-        return;
-    }
-
-    const validData = data.filter(item =>
-        Number.isFinite(Number(item.temperature)) &&
-        Number.isFinite(Number(item.humidity))
-    );
+    const validData = data
+        .filter(item =>
+            Number.isFinite(Number(item.temperature)) &&
+            Number.isFinite(Number(item.humidity))
+        )
+        .sort((a, b) => timestampMs(a.timestamp) - timestampMs(b.timestamp));
 
     if (validData.length === 0) {
+        [
+            "averageTemp", "averageHumidity",
+            "minTemp", "maxTemp", "minHumidity", "maxHumidity"
+        ].forEach(id => {
+            if ($(id)) $(id).textContent = "--";
+        });
+
+        if ($("totalMeasurements")) $("totalMeasurements").textContent = "0";
+        if ($("lastTimestamp")) $("lastTimestamp").textContent = "--";
+        if ($("currentTemp")) $("currentTemp").textContent = "-- °C";
+        if ($("currentHumidity")) $("currentHumidity").textContent = "-- %";
         return;
     }
 
-    const temperatures = validData.map(item =>
-        Number(item.temperature)
-    );
-
-    const humidities = validData.map(item =>
-        Number(item.humidity)
-    );
-
-    const average = values =>
-        values.reduce((a, b) => a + b, 0) / values.length;
-
+    const temperatures = validData.map(item => Number(item.temperature));
+    const humidities = validData.map(item => Number(item.humidity));
+    const average = values => values.reduce((a, b) => a + b, 0) / values.length;
     const latest = validData[validData.length - 1];
 
-    $("currentTemp").textContent =
-        Number(latest.temperature).toFixed(1) + " °C";
-
-    $("currentHumidity").textContent =
-        Number(latest.humidity).toFixed(1) + " %";
-
-    $("averageTemp").textContent =
-        average(temperatures).toFixed(1) + " °C";
-
-    $("averageHumidity").textContent =
-        average(humidities).toFixed(1) + " %";
-
-    $("minTemp").textContent =
-        Math.min(...temperatures).toFixed(1) + " °C";
-
-    $("maxTemp").textContent =
-        Math.max(...temperatures).toFixed(1) + " °C";
-
-    $("minHumidity").textContent =
-        Math.min(...humidities).toFixed(1) + " %";
-
-    $("maxHumidity").textContent =
-        Math.max(...humidities).toFixed(1) + " %";
-
-    $("totalMeasurements").textContent =
-        validData.length;
-
-    $("lastTimestamp").textContent =
-        new Date(latest.timestamp).toLocaleString("id-ID");
+    $("currentTemp").textContent = Number(latest.temperature).toFixed(1) + " °C";
+    $("currentHumidity").textContent = Number(latest.humidity).toFixed(1) + " %";
+    $("averageTemp").textContent = average(temperatures).toFixed(1) + " °C";
+    $("averageHumidity").textContent = average(humidities).toFixed(1) + " %";
+    $("minTemp").textContent = Math.min(...temperatures).toFixed(1) + " °C";
+    $("maxTemp").textContent = Math.max(...temperatures).toFixed(1) + " °C";
+    $("minHumidity").textContent = Math.min(...humidities).toFixed(1) + " %";
+    $("maxHumidity").textContent = Math.max(...humidities).toFixed(1) + " %";
+    $("totalMeasurements").textContent = String(validData.length);
+    $("lastTimestamp").textContent = formatWib(latest.timestamp) + " WIB";
 }
 
-
 /* =========================================
-   HISTORY TABLE
+   HISTORY TABLE + DELETE
 ========================================= */
-
 function updateHistory(data) {
-
     const body = $("historyBody");
-
-    if (!body) {
-        return;
-    }
+    if (!body) return;
 
     body.innerHTML = "";
 
     if (data.length === 0) {
-
         body.innerHTML = `
             <tr>
-                <td colspan="5" class="empty-state">
+                <td colspan="6" class="empty-state">
                     Tidak ada data pengukuran.
                 </td>
             </tr>
         `;
-
-        $("tableInfo").textContent = "0 data ditampilkan";
-
+        if ($("tableInfo")) $("tableInfo").textContent = "0 data ditampilkan";
         return;
     }
 
-    const displayData = [...data].reverse();
+    const displayData = [...data].sort(
+        (a, b) => timestampMs(b.timestamp) - timestampMs(a.timestamp)
+    );
 
     displayData.forEach((item, index) => {
-
-        const date = new Date(item.timestamp);
-
         const row = document.createElement("tr");
-
         const values = [
             data.length - index,
-            date.toLocaleString("id-ID"),
+            formatWib(item.timestamp) + " WIB",
             Number(item.temperature).toFixed(1) + " °C",
             Number(item.humidity).toFixed(1) + " %"
         ];
 
         values.forEach(value => {
-
             const cell = document.createElement("td");
-
             cell.textContent = String(value);
-
             row.appendChild(cell);
         });
 
         const statusCell = document.createElement("td");
-
         const status = document.createElement("span");
-
         status.className = "status-pill";
         status.textContent = "Recorded";
-
         statusCell.appendChild(status);
-
         row.appendChild(statusCell);
+
+        const actionCell = document.createElement("td");
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "btn-secondary";
+        deleteButton.textContent = "Hapus";
+        deleteButton.disabled = $("dataMode")?.value !== "firebase" || !item.key;
+        deleteButton.title = deleteButton.disabled
+            ? "Penghapusan hanya tersedia untuk data Firebase"
+            : "Hapus pengukuran ini dari Firebase";
+        deleteButton.addEventListener("click", () => handleDeleteReading(item));
+        actionCell.appendChild(deleteButton);
+        row.appendChild(actionCell);
 
         body.appendChild(row);
     });
 
-    $("tableInfo").textContent =
-        data.length + " data ditampilkan";
+    if ($("tableInfo")) {
+        $("tableInfo").textContent = data.length + " data ditampilkan";
+    }
 }
 
+async function handleDeleteReading(item) {
+    if (!item.key) {
+        alert("ID Firebase untuk data ini tidak tersedia.");
+        return;
+    }
+
+    const confirmed = confirm(
+        "Hapus data pengukuran pada " + formatWib(item.timestamp) +
+        " WIB? Data yang dihapus dari Firebase tidak dapat dipulihkan dari dashboard."
+    );
+
+    if (!confirmed) return;
+
+    try {
+        await deleteFirebaseReading(item.key);
+        allReadings = allReadings.filter(reading => reading.key !== item.key);
+        updateDashboard();
+        alert("Data berhasil dihapus dari Firebase.");
+    } catch (error) {
+        console.error("Delete reading error:", error);
+
+        if (error?.code === "PERMISSION_DENIED" ||
+            error?.code === "database/permission-denied") {
+            alert("Tidak memiliki izin menghapus data. Periksa Firebase Realtime Database Rules untuk akun dashboard.");
+        } else {
+            alert("Gagal menghapus data: " + (error.message || "Kesalahan tidak diketahui."));
+        }
+    }
+}
 
 /* =========================================
    UPDATE DASHBOARD
 ========================================= */
-
 function updateDashboard() {
-
     const filtered = getFilteredReadings();
-
     updateStatistics(filtered);
-
     updateHistory(filtered);
 
     if (
@@ -445,43 +320,37 @@ function updateDashboard() {
     }
 }
 
-
 /* =========================================
-   CSV EXPORT
+   CSV EXPORT (WIB)
 ========================================= */
-
 function exportCSV() {
-
     const data = getFilteredReadings();
 
     if (data.length === 0) {
-
         alert("Tidak ada data untuk diekspor.");
-
         return;
     }
 
     const rows = [
-        ["Timestamp", "Temperature (C)", "Humidity (%)"]
+        ["Tanggal dan Waktu (WIB)", "Temperature (C)", "Humidity (%)"]
     ];
 
-    data.forEach(item => {
-
-        rows.push([
-            item.timestamp,
-            item.temperature,
-            item.humidity
-        ]);
-
-    });
+    data
+        .slice()
+        .sort((a, b) => timestampMs(a.timestamp) - timestampMs(b.timestamp))
+        .forEach(item => {
+            rows.push([
+                formatWib(item.timestamp),
+                Number(item.temperature).toFixed(1),
+                Number(item.humidity).toFixed(1)
+            ]);
+        });
 
     const csv = rows.map(row =>
-
         row.map(value =>
             `"${String(value).replace(/"/g, '""')}"`
         ).join(",")
-
-    ).join("\n");
+    ).join("\r\n");
 
     const blob = new Blob(
         ["\uFEFF" + csv],
@@ -489,183 +358,109 @@ function exportCSV() {
     );
 
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement("a");
-
     link.href = url;
-    link.download = "DHT22_Monitoring_Data.csv";
-
+    link.download = "DHT22_Monitoring_Data_WIB.csv";
     document.body.appendChild(link);
-
     link.click();
-
     link.remove();
-
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-
 
 /* =========================================
    THEME CONTROL
-   Menggunakan satu class: dark-mode
 ========================================= */
-
 function initializeTheme() {
-
     const savedTheme = localStorage.getItem("dht22_theme");
-
-    document.body.classList.toggle(
-        "dark-mode",
-        savedTheme === "dark"
-    );
-
+    document.body.classList.toggle("dark-mode", savedTheme === "dark");
     updateThemeButton();
 }
-
 
 function updateThemeButton() {
-
     const button = $("themeToggle");
+    if (!button) return;
 
-    if (!button) {
-        return;
-    }
-
-    const isDark =
-        document.body.classList.contains("dark-mode");
-
+    const isDark = document.body.classList.contains("dark-mode");
     button.textContent = isDark ? "☀" : "☾";
-
     button.setAttribute(
         "aria-label",
-        isDark
-            ? "Aktifkan tema terang"
-            : "Aktifkan tema gelap"
+        isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"
     );
 }
 
-
 function toggleTheme() {
-
     document.body.classList.toggle("dark-mode");
-
-    const theme = document.body.classList.contains("dark-mode")
-        ? "dark"
-        : "light";
-
+    const theme = document.body.classList.contains("dark-mode") ? "dark" : "light";
     localStorage.setItem("dht22_theme", theme);
-
     updateThemeButton();
+
+    if (allReadings.length) updateDashboard();
 }
 
 /* =========================================
    EVENT LISTENERS
 ========================================= */
-
 function initializeEventListeners() {
-
-    $("themeToggle")?.addEventListener(
-        "click",
-        toggleTheme
-    );
+    $("themeToggle")?.addEventListener("click", toggleTheme);
 
     $("dataMode")?.addEventListener("change", event => {
-
-        const mode = event.target.value;
-
-        if (mode === "simulation") {
-
-            startSimulation();
-
-        } else if (mode === "api") {
-
+        if (event.target.value === "api") {
             startAPI();
-
-        } else if (mode === "firebase") {
-
+        } else {
             startFirebase();
         }
-
     });
 
-    $("applyFilter")?.addEventListener(
-        "click",
-        updateDashboard
-    );
+    $("applyFilter")?.addEventListener("click", updateDashboard);
 
     $("resetFilter")?.addEventListener("click", () => {
-
-        $("startDate").value = "";
-        $("endDate").value = "";
-
+        if ($("startDate")) $("startDate").value = "";
+        if ($("endDate")) $("endDate").value = "";
         updateDashboard();
-
     });
 
-    $("exportCSV")?.addEventListener(
-        "click",
-        exportCSV
-    );
+    $("exportCSV")?.addEventListener("click", exportCSV);
 
     $("saveApi")?.addEventListener("click", () => {
-
-        const url = $("apiUrl").value.trim();
+        const url = $("apiUrl")?.value.trim() || "";
 
         if (!url) {
-
             alert("Masukkan alamat API terlebih dahulu.");
-
             return;
         }
 
         try {
-
             const parsed = new URL(url);
-
-            if (
-                parsed.protocol !== "http:" &&
-                parsed.protocol !== "https:"
-            ) {
+            if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
                 throw new Error("Protokol URL tidak valid.");
             }
-
         } catch {
-
             alert("Format URL API tidak valid.");
-
             return;
         }
 
         localStorage.setItem("dht22_api_url", url);
-
         alert("Konfigurasi API berhasil disimpan.");
 
-        if ($("dataMode").value === "api") {
-            startAPI();
-        }
-
+        if ($("dataMode")?.value === "api") startAPI();
     });
 }
-
 
 /* =========================================
    INITIALIZATION
 ========================================= */
-
 function initializeDashboard() {
-
     initializeTheme();
-
     initializeSidebar();
-
     initializeEventListeners();
 
-    $("apiUrl").value =
-        localStorage.getItem("dht22_api_url") || "";
+    if ($("apiUrl")) {
+        $("apiUrl").value = localStorage.getItem("dht22_api_url") || "";
+    }
 
-    startSimulation();
+    if ($("dataMode")) $("dataMode").value = "firebase";
+    startFirebase();
 }
-
 
 export {
     initializeDashboard,

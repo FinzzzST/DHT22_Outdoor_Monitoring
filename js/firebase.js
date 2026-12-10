@@ -1,26 +1,22 @@
-
 /* ==============================
    FIREBASE CONFIGURATION
 ================================ */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-
 import {
     getAuth,
     signInWithEmailAndPassword,
     signOut,
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-
 import {
     getDatabase,
     ref,
-    get
+    get,
+    remove
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
-
 /* FIREBASE PROJECT CONFIG */
-
 const firebaseConfig = {
     apiKey: "AIzaSyAcskz51pzP7lVYCWUHnDXojeHIFHdbfac",
     authDomain: "dht22-monitoring-5f07c.firebaseapp.com",
@@ -32,59 +28,42 @@ const firebaseConfig = {
     measurementId: "G-FQYQSHXGB2"
 };
 
-
 /* INITIALIZE FIREBASE */
-
 const app = initializeApp(firebaseConfig);
-
 const auth = getAuth(app);
-
 const database = getDatabase(app);
 
-
-/* AUTHENTICATION FUNCTIONS */
-
+/* AUTHENTICATION */
 async function loginUser(email, password) {
-    return await signInWithEmailAndPassword(
-        auth,
-        email,
-        password
-    );
+    return signInWithEmailAndPassword(auth, email, password);
 }
 
 async function logoutUser() {
-    return await signOut(auth);
+    return signOut(auth);
 }
 
 function observeAuth(callback) {
     return onAuthStateChanged(auth, callback);
 }
 
-
-/* REALTIME DATABASE FUNCTION */
-
+/* READ MEASUREMENTS */
 async function getFirebaseReadings() {
-
-    const readingsRef = ref(
-        database,
-        "DHT22_Monitoring/readings"
-    );
-
+    const readingsRef = ref(database, "DHT22_Monitoring/readings");
     const snapshot = await get(readingsRef);
 
-    if (!snapshot.exists()) {
-        return [];
-    }
+    if (!snapshot.exists()) return [];
 
     const data = snapshot.val();
 
     return Object.entries(data)
         .map(([key, value]) => ({
+            key: String(key),
             timestamp: Number(key),
-            temperature: Number(value.temperature),
-            humidity: Number(value.humidity)
+            temperature: Number(value?.temperature),
+            humidity: Number(value?.humidity)
         }))
         .filter(item =>
+            /^\d+$/.test(item.key) &&
             Number.isFinite(item.timestamp) &&
             Number.isFinite(item.temperature) &&
             Number.isFinite(item.humidity)
@@ -92,9 +71,27 @@ async function getFirebaseReadings() {
         .sort((a, b) => a.timestamp - b.timestamp);
 }
 
+/* DELETE ONE MEASUREMENT */
+async function deleteFirebaseReading(key) {
+    const safeKey = String(key);
+
+    if (!/^\d+$/.test(safeKey)) {
+        throw new Error("ID data tidak valid.");
+    }
+
+    if (!auth.currentUser) {
+        throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
+    }
+
+    const readingRef = ref(
+        database,
+        `DHT22_Monitoring/readings/${safeKey}`
+    );
+
+    await remove(readingRef);
+}
 
 /* EXPORT FIREBASE SERVICES */
-
 export {
     app,
     auth,
@@ -102,5 +99,6 @@ export {
     loginUser,
     logoutUser,
     observeAuth,
-    getFirebaseReadings
+    getFirebaseReadings,
+    deleteFirebaseReading
 };

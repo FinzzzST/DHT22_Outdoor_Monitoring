@@ -69,7 +69,7 @@
 
                     <div class="connection-badge" id="connectionBadge">
                         <span class="status-dot"></span>
-                        <span id="connectionText">Simulation Mode</span>
+                        <span id="connectionText">Firebase Connecting...</span>
                     </div>
 
                     <button
@@ -104,7 +104,6 @@
                         <label for="dataMode">Data Source</label>
 
                         <select id="dataMode">
-                            <option value="simulation">Simulation</option>
                             <option value="api">API Device</option>
                             <option value="firebase">Firebase Realtime Database</option>
                         </select>
@@ -386,13 +385,14 @@
                                     <th>Temperature</th>
                                     <th>Humidity</th>
                                     <th>Status</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
 
                             <tbody id="historyBody">
 
                                 <tr>
-                                    <td colspan="5" class="empty-state">
+                                    <td colspan="6" class="empty-state">
                                         Menunggu data pengukuran...
                                     </td>
                                 </tr>
@@ -596,8 +596,6 @@
 
             <form id="loginForm">
 
-                <form id="loginForm">
-
     <div class="login-field">
 
         <label for="loginUsername">Username</label>
@@ -637,10 +635,9 @@
         Sign In
     </button>
 
-</form>
+            </form>
 
     <!-- JAVASCRIPT -->
-    <script src="js/api.js"></script>
     <script src="js/charts.js"></script>
     <script type="module" src="js/auth.js"></script>
 

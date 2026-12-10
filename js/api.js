@@ -1,21 +1,15 @@
-
 /* ==============================
    API DATA MANAGER
+   Loaded as an ES module by dashboard.js
 ================================ */
 
-const APIManager = {
-
+export const APIManager = {
     async getReadings(url) {
-
-        if (!url) {
-            throw new Error("API endpoint belum diatur.");
-        }
+        if (!url) throw new Error("API endpoint belum diatur.");
 
         const response = await fetch(url, {
             method: "GET",
-            headers: {
-                "Accept": "application/json"
-            },
+            headers: { Accept: "application/json" },
             cache: "no-store"
         });
 
@@ -24,12 +18,7 @@ const APIManager = {
         }
 
         const result = await response.json();
-
-        // Mendukung format array langsung
-        // maupun object dengan properti data.
-        const readings = Array.isArray(result)
-            ? result
-            : result.data;
+        const readings = Array.isArray(result) ? result : result.data;
 
         if (!Array.isArray(readings)) {
             throw new Error("Format data API tidak valid.");
@@ -42,14 +31,25 @@ const APIManager = {
                 humidity: Number(item.humidity)
             }))
             .filter(item =>
-                item.timestamp &&
-                Number.isFinite(item.temperature) &&
-                Number.isFinite(item.humidity) &&
-                !Number.isNaN(Date.parse(item.timestamp))
+                item.timestamp !== undefined &&
+                Number.isFinite(Number(item.temperature)) &&
+                Number.isFinite(Number(item.humidity)) &&
+                Number.isFinite(
+                    typeof item.timestamp === "number" ||
+                    /^\d+$/.test(String(item.timestamp))
+                        ? Number(item.timestamp)
+                        : Date.parse(item.timestamp)
+                )
             )
             .sort((a, b) =>
-                Date.parse(a.timestamp) - Date.parse(b.timestamp)
+                getTimestampMs(a.timestamp) - getTimestampMs(b.timestamp)
             );
     }
-
 };
+
+function getTimestampMs(timestamp) {
+    if (typeof timestamp === "number" || /^\d+$/.test(String(timestamp))) {
+        return Number(timestamp);
+    }
+    return Date.parse(timestamp);
+}

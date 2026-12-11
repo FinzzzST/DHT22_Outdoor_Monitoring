@@ -5,7 +5,8 @@
 import {
     loginUser,
     logoutUser,
-    observeAuth
+    observeAuth,
+    ADMIN_EMAIL
 } from "./firebase.js";
 
 import {
@@ -15,9 +16,17 @@ import {
 
 import { loadSidebar } from "./sidebar.js";
 
-/* LOGIN CONFIGURATION */
-const GROUP_USERNAME = "DaboTeam";
-const FIREBASE_LOGIN_EMAIL = "muhammaddhafintaufiqurahman@gmail.com";
+/* LOGIN CONFIGURATION
+   Map "username dashboard" -> akun Firebase (email + peran).
+   - GANTI email viewer di bawah dengan akun tim yang kamu buat di Firebase Auth.
+   - Username "dafin" memakai akun ADMIN (email pribadi kamu) -> bisa hapus data.
+*/
+const VIEWER_EMAIL = "user45@gmail.com";
+
+const ACCOUNT_MAP = {
+    DaboTeam: { email: VIEWER_EMAIL, role: "viewer" },
+    dafin: { email: ADMIN_EMAIL, role: "admin" }
+};
 
 /* ELEMENTS */
 const loginForm = document.getElementById("loginForm");
@@ -72,7 +81,11 @@ loginForm?.addEventListener("submit", async event => {
         return;
     }
 
-    if (username !== GROUP_USERNAME) {
+    const account = Object.entries(ACCOUNT_MAP).find(
+        ([name]) => name.toLowerCase() === username.toLowerCase()
+    )?.[1];
+
+    if (!account) {
         if (loginError) loginError.textContent = "Username atau password salah.";
         return;
     }
@@ -85,7 +98,7 @@ loginForm?.addEventListener("submit", async event => {
     }
 
     try {
-        await loginUser(FIREBASE_LOGIN_EMAIL, password);
+        await loginUser(account.email, password);
         console.log("Login berhasil.");
     } catch (error) {
         console.error("Login error:", error);

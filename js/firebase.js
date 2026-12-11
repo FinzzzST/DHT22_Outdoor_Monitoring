@@ -33,6 +33,18 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const database = getDatabase(app);
 
+/* ADMIN (PENGEMBANG) */
+// Hanya akun dengan email ini yang boleh menghapus data (lihat Firebase Rules).
+const ADMIN_EMAIL = "muhammaddhafintaufiqurahman@gmail.com";
+
+function getCurrentUserEmail() {
+    return (auth.currentUser?.email || "").toLowerCase();
+}
+
+function isAdminUser() {
+    return getCurrentUserEmail() === ADMIN_EMAIL.toLowerCase();
+}
+
 /* AUTHENTICATION */
 async function loginUser(email, password) {
     return signInWithEmailAndPassword(auth, email, password);
@@ -83,6 +95,10 @@ async function deleteFirebaseReading(key) {
         throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
     }
 
+    if (!isAdminUser()) {
+        throw new Error("Hanya pengembang yang dapat menghapus data.");
+    }
+
     const readingRef = ref(
         database,
         `DHT22_Monitoring/readings/${safeKey}`
@@ -96,6 +112,9 @@ export {
     app,
     auth,
     database,
+    ADMIN_EMAIL,
+    getCurrentUserEmail,
+    isAdminUser,
     loginUser,
     logoutUser,
     observeAuth,

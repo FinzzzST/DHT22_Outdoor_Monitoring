@@ -2,7 +2,8 @@ import { initializeSidebar } from "./sidebar.js";
 import { APIManager } from "./api.js";
 import {
     getFirebaseReadings,
-    deleteFirebaseReading
+    deleteFirebaseReading,
+    isAdminUser
 } from "./firebase.js";
 
 /* =========================================
@@ -258,10 +259,14 @@ function updateHistory(data) {
         deleteButton.type = "button";
         deleteButton.className = "btn-secondary";
         deleteButton.textContent = "Hapus";
-        deleteButton.disabled = $("dataMode")?.value !== "firebase" || !item.key;
-        deleteButton.title = deleteButton.disabled
-            ? "Penghapusan hanya tersedia untuk data Firebase"
-            : "Hapus pengukuran ini dari Firebase";
+        const canDelete = isAdminUser();
+        deleteButton.disabled =
+            $("dataMode")?.value !== "firebase" || !item.key || !canDelete;
+        deleteButton.title = !canDelete
+            ? "Hanya pengembang yang dapat menghapus data"
+            : deleteButton.disabled
+                ? "Penghapusan hanya tersedia untuk data Firebase"
+                : "Hapus pengukuran ini dari Firebase";
         deleteButton.addEventListener("click", () => handleDeleteReading(item));
         actionCell.appendChild(deleteButton);
         row.appendChild(actionCell);
@@ -275,6 +280,11 @@ function updateHistory(data) {
 }
 
 async function handleDeleteReading(item) {
+    if (!isAdminUser()) {
+        alert("Hanya pengembang yang dapat menghapus data.");
+        return;
+    }
+
     if (!item.key) {
         alert("ID Firebase untuk data ini tidak tersedia.");
         return;

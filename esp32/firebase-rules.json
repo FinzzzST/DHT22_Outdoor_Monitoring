@@ -1,0 +1,13 @@
+{
+  "rules": {
+    "DHT22_Monitoring": {
+      "readings": {
+        ".read": "auth != null",
+        "$reading": {
+          ".write": "auth.token.email == 'muhammaddhafintaufiqurahman@gmail.com' || !data.exists()",
+          ".validate": "newData.hasChildren(['temperature','humidity']) && newData.child('temperature').isNumber() && newData.child('humidity').isNumber()"
+        }
+      }
+    }
+  }
+}

@@ -1407,3 +1407,44 @@ body.dark-mode .settings-note {
         margin-left: 225px;
     }
 }
+
+
+/* =========================================
+   DASHBOARD MONITORING CHARTS
+========================================= */
+
+.monitoring-section {
+    margin-top: 24px;
+}
+
+.monitoring-section .charts-grid {
+    margin-bottom: 18px;
+}
+
+.chart-panel-combined {
+    grid-column: 1 / -1;
+    margin-bottom: 23px;
+}
+
+.combined-chart-container {
+    height: 340px;
+}
+
+.chart-note {
+    margin-top: 12px;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+    .combined-chart-container {
+        height: 285px;
+    }
+}
+
+@media (max-width: 480px) {
+    .combined-chart-container {
+        height: 250px;
+    }
+}

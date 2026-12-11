@@ -60,7 +60,7 @@
                     </h1>
 
                     <p id="pageDescription">
-                        Ringkasan kondisi suhu dan kelembapan lingkungan luar ruangan.
+                        Ringkasan kondisi sensor, grafik suhu, dan kelembapan lingkungan luar ruangan.
                     </p>
 
                 </div>
@@ -201,16 +201,8 @@
 
                 </div>
 
-            </section>
-
-
-            <!-- =================================
-                 PAGE 2: OUTDOOR MONITORING
-            ================================== -->
-
-            <section id="charts" class="page-view">
-
-                <!-- FILTER -->
+            <section class="monitoring-section" id="outdoor-monitoring">
+<!-- FILTER -->
                 <section class="filter-section">
 
                     <div class="filter-copy">
@@ -292,6 +284,26 @@
                     </article>
 
                 </div>
+
+                
+                <!-- COMBINED TEMPERATURE & HUMIDITY -->
+                <article class="panel chart-panel chart-panel-combined">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Temperature &amp; Humidity Comparison</h3>
+                            <p>Perbandingan perubahan suhu dan kelembapan pada waktu pengukuran yang sama.</p>
+                        </div>
+                        <span class="chart-unit">°C / % RH</span>
+                    </div>
+                    <div class="chart-container combined-chart-container">
+                        <canvas id="combinedChart" aria-label="Grafik gabungan suhu dan kelembapan" role="img"></canvas>
+                    </div>
+                    <p class="chart-note">
+                        Sumbu kiri menunjukkan suhu (°C), sedangkan sumbu kanan menunjukkan kelembapan (% RH).
+                    </p>
+                </article>
+
+            </section>
 
             </section>
 

@@ -257,3 +257,14 @@
 body.dark-mode .sidebar {
     background: #142b3b;
 }
+
+
+/* Keep remaining navigation items readable after simplifying the menu. */
+.navigation .nav-item {
+    width: 100%;
+    min-width: 0;
+}
+
+.navigation .nav-item > span:last-child {
+    line-height: 1.45;
+}

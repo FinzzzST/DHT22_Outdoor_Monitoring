@@ -20,7 +20,7 @@ const ChartManager = {
     },
 
     toDate(value) {
-        if (typeof value === "number" || /^\\d+$/.test(String(value))) {
+        if (typeof value === "number" || /^\d+$/.test(String(value))) {
             return new Date(Number(value));
         }
         return new Date(value);

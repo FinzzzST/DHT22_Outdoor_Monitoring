@@ -316,7 +316,16 @@ function updateDashboard() {
         typeof ChartManager !== "undefined" &&
         typeof ChartManager.render === "function"
     ) {
-        ChartManager.render(filtered);
+        const chartReadings = filtered
+            .filter(item =>
+                Number.isFinite(Number(item.temperature)) &&
+                Number.isFinite(Number(item.humidity)) &&
+                Number.isFinite(timestampMs(item.timestamp))
+            )
+            .slice()
+            .sort((a, b) => timestampMs(a.timestamp) - timestampMs(b.timestamp));
+
+        ChartManager.render(chartReadings);
     }
 }
 

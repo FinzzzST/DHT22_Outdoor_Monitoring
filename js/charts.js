@@ -50,6 +50,29 @@ const ChartManager = {
             .sort((a, b) => this.toDate(a.timestamp) - this.toDate(b.timestamp));
     },
 
+    buildTimeLabels(readings) {
+        if (!readings.length) return [];
+
+        const intervalMs = 90 * 60 * 1000;
+        const labels = [];
+        let nextLabelAt = this.toDate(readings[0].timestamp).getTime();
+
+        readings.forEach((item, index) => {
+            const currentMs = this.toDate(item.timestamp).getTime();
+
+            if (index === 0 || currentMs >= nextLabelAt) {
+                labels.push(this.formatTime(item.timestamp));
+                while (nextLabelAt <= currentMs) {
+                    nextLabelAt += intervalMs;
+                }
+            } else {
+                labels.push("");
+            }
+        });
+
+        return labels;
+    },
+
     baseOptions(colors, readings, showLegend = false) {
         return {
             responsive: true,
@@ -91,19 +114,7 @@ const ChartManager = {
                     ticks: {
                         color: colors.text,
                         autoSkip: false,
-                        maxRotation: 0,
-                        callback: (value, index) => {
-                            const item = readings[index];
-                            if (!item) return "";
-                            const first = this.toDate(readings[0].timestamp).getTime();
-                            const current = this.toDate(item.timestamp).getTime();
-                            const interval = 90 * 60 * 1000;
-                            const elapsed = current - first;
-                            const nearest = Math.round(elapsed / interval);
-                            return index === 0 || Math.abs(elapsed - nearest * interval) < 60 * 1000
-                                ? this.formatTime(item.timestamp)
-                                : "";
-                        }
+                        maxRotation: 0
                     },
                     grid: { display: false }
                 }
@@ -132,7 +143,7 @@ const ChartManager = {
         return new Chart(canvas, {
             type: "line",
             data: {
-                labels: readings.map(item => this.formatTime(item.timestamp)),
+                labels: this.buildTimeLabels(readings),
                 datasets: [{
                     label,
                     data: readings.map(item => Number(item[field])),
@@ -185,7 +196,7 @@ const ChartManager = {
         return new Chart(canvas, {
             type: "line",
             data: {
-                labels: readings.map(item => this.formatTime(item.timestamp)),
+                labels: this.buildTimeLabels(readings),
                 datasets: [
                     {
                         label: "Suhu",

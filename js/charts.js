@@ -90,8 +90,20 @@ const ChartManager = {
                 x: {
                     ticks: {
                         color: colors.text,
-                        maxTicksLimit: 9,
-                        maxRotation: 0
+                        autoSkip: false,
+                        maxRotation: 0,
+                        callback: (value, index) => {
+                            const item = readings[index];
+                            if (!item) return "";
+                            const first = this.toDate(readings[0].timestamp).getTime();
+                            const current = this.toDate(item.timestamp).getTime();
+                            const interval = 90 * 60 * 1000;
+                            const elapsed = current - first;
+                            const nearest = Math.round(elapsed / interval);
+                            return index === 0 || Math.abs(elapsed - nearest * interval) < 60 * 1000
+                                ? this.formatTime(item.timestamp)
+                                : "";
+                        }
                     },
                     grid: { display: false }
                 }
@@ -231,5 +243,12 @@ const ChartManager = {
         );
 
         combinedChart = this.createCombinedChart(readings);
+    },
+
+    exportImage(kind) {
+        const chart = kind === "temperature" ? temperatureChart
+            : kind === "humidity" ? humidityChart
+            : kind === "combined" ? combinedChart : null;
+        return chart ? chart.toBase64Image("image/png", 1) : null;
     }
 };

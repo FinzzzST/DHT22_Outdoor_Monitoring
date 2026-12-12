@@ -53,7 +53,7 @@ const ChartManager = {
     buildTimeLabels(readings) {
         if (!readings.length) return [];
 
-        const intervalMs = 90 * 60 * 1000;
+        const intervalMs = 60 * 60 * 1000;
         const labels = [];
         let nextLabelAt = this.toDate(readings[0].timestamp).getTime();
 
@@ -115,13 +115,12 @@ const ChartManager = {
                 x: {
                     ticks: {
                         color: colors.text,
-                        autoSkip: true,
-                        maxTicksLimit: 9,
-                        minRotation: 0,
-                        maxRotation: 0,
+                        autoSkip: false,
+                        minRotation: 35,
+                        maxRotation: 45,
                         align: "inner",
-                        padding: 10,
-                        callback: (value) => {
+                        padding: 8,
+                        callback: function(value) {
                             const labelIndex = Number(value);
                             return Number.isInteger(labelIndex)
                                 ? (timeLabels[labelIndex] || "")
@@ -266,7 +265,5 @@ const ChartManager = {
         );
 
         combinedChart = this.createCombinedChart(readings);
-    },
-
-
+    }
 };

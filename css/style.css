@@ -1450,7 +1450,3 @@ body.dark-mode .settings-note {
 }
 
 
-/* Chart export controls */
-.chart-panel .panel-header { flex-wrap: wrap; gap: 12px; }
-.chart-export-button { margin-left: auto; white-space: nowrap; flex-shrink: 0; }
-@media (max-width: 560px) { .chart-export-button { margin-left: 0; } }

@@ -74,6 +74,8 @@ const ChartManager = {
     },
 
     baseOptions(colors, readings, showLegend = false) {
+        const timeLabels = this.buildTimeLabels(readings);
+
         return {
             responsive: true,
             maintainAspectRatio: false,
@@ -119,9 +121,11 @@ const ChartManager = {
                         maxRotation: 0,
                         align: "inner",
                         padding: 10,
-                        callback: (value, index) => {
-                            const label = this.getLabelForValue(value);
-                            return label || "";
+                        callback: (value) => {
+                            const labelIndex = Number(value);
+                            return Number.isInteger(labelIndex)
+                                ? (timeLabels[labelIndex] || "")
+                                : "";
                         }
                     },
                     grid: { display: false }

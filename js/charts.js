@@ -86,24 +86,23 @@ const ChartManager = {
                     }
                 }
             },
+            layout: {
+                padding: {
+                    left: 12,
+                    right: 12
+                }
+            },
             scales: {
                 x: {
+                    offset: true,
+                    bounds: "ticks",
                     ticks: {
                         color: colors.text,
-                        autoSkip: false,
+                        autoSkip: true,
+                        maxTicksLimit: 6,
                         maxRotation: 0,
-                        callback: (value, index) => {
-                            const item = readings[index];
-                            if (!item) return "";
-                            const first = this.toDate(readings[0].timestamp).getTime();
-                            const current = this.toDate(item.timestamp).getTime();
-                            const interval = 90 * 60 * 1000;
-                            const elapsed = current - first;
-                            const nearest = Math.round(elapsed / interval);
-                            return index === 0 || Math.abs(elapsed - nearest * interval) < 60 * 1000
-                                ? this.formatTime(item.timestamp)
-                                : "";
-                        }
+                        minRotation: 0,
+                        padding: 8
                     },
                     grid: { display: false }
                 }

@@ -113,8 +113,16 @@ const ChartManager = {
                 x: {
                     ticks: {
                         color: colors.text,
-                        autoSkip: false,
-                        maxRotation: 0
+                        autoSkip: true,
+                        maxTicksLimit: 9,
+                        minRotation: 0,
+                        maxRotation: 0,
+                        align: "inner",
+                        padding: 10,
+                        callback: (value, index) => {
+                            const label = this.getLabelForValue(value);
+                            return label || "";
+                        }
                     },
                     grid: { display: false }
                 }

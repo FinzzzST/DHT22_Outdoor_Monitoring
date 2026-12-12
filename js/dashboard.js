@@ -3,6 +3,7 @@ import { APIManager } from "./api.js";
 import {
     getFirebaseReadings,
     deleteFirebaseReading,
+    deleteAllFirebaseReadings,
     isAdminUser
 } from "./firebase.js";
 
@@ -214,12 +215,16 @@ function updateHistory(data) {
     const body = $("historyBody");
     if (!body) return;
 
+    const canDelete = isAdminUser() && $("dataMode")?.value === "firebase";
+    const actionHeader = $("actionHeader");
+    if (actionHeader) actionHeader.hidden = !canDelete;
+
     body.innerHTML = "";
 
     if (data.length === 0) {
         body.innerHTML = `
             <tr>
-                <td colspan="6" class="empty-state">
+                <td colspan="${canDelete ? 6 : 5}" class="empty-state">
                     Tidak ada data pengukuran.
                 </td>
             </tr>
@@ -238,38 +243,35 @@ function updateHistory(data) {
             data.length - index,
             formatWib(item.timestamp) + " WIB",
             Number(item.temperature).toFixed(1) + " °C",
-            Number(item.humidity).toFixed(1) + " %"
+            Number(item.humidity).toFixed(1) + " %",
+            "Recorded"
         ];
 
-        values.forEach(value => {
+        values.forEach((value, valueIndex) => {
             const cell = document.createElement("td");
-            cell.textContent = String(value);
+            if (valueIndex === 4) {
+                const status = document.createElement("span");
+                status.className = "status-pill";
+                status.textContent = value;
+                cell.appendChild(status);
+            } else {
+                cell.textContent = String(value);
+            }
             row.appendChild(cell);
         });
 
-        const statusCell = document.createElement("td");
-        const status = document.createElement("span");
-        status.className = "status-pill";
-        status.textContent = "Recorded";
-        statusCell.appendChild(status);
-        row.appendChild(statusCell);
-
-        const actionCell = document.createElement("td");
-        const deleteButton = document.createElement("button");
-        deleteButton.type = "button";
-        deleteButton.className = "btn-secondary";
-        deleteButton.textContent = "Hapus";
-        const canDelete = isAdminUser();
-        deleteButton.disabled =
-            $("dataMode")?.value !== "firebase" || !item.key || !canDelete;
-        deleteButton.title = !canDelete
-            ? "Hanya pengembang yang dapat menghapus data"
-            : deleteButton.disabled
-                ? "Penghapusan hanya tersedia untuk data Firebase"
-                : "Hapus pengukuran ini dari Firebase";
-        deleteButton.addEventListener("click", () => handleDeleteReading(item));
-        actionCell.appendChild(deleteButton);
-        row.appendChild(actionCell);
+        if (canDelete) {
+            const actionCell = document.createElement("td");
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "btn-secondary";
+            deleteButton.textContent = "Hapus";
+            deleteButton.title = "Hapus pengukuran ini dari Firebase";
+            deleteButton.disabled = !item.key;
+            deleteButton.addEventListener("click", () => handleDeleteReading(item));
+            actionCell.appendChild(deleteButton);
+            row.appendChild(actionCell);
+        }
 
         body.appendChild(row);
     });
@@ -314,11 +316,54 @@ async function handleDeleteReading(item) {
     }
 }
 
+async function handleDeleteAllReadings() {
+    if (!isAdminUser()) {
+        alert("Hanya pengembang yang dapat menghapus data.");
+        return;
+    }
+
+    if ($("dataMode")?.value !== "firebase") {
+        alert("Penghapusan hanya tersedia pada mode Firebase.");
+        return;
+    }
+
+    const count = allReadings.length;
+    if (count === 0) {
+        alert("Tidak ada data pengukuran untuk dihapus.");
+        return;
+    }
+
+    const confirmed = confirm(
+        "PERINGATAN: Hapus seluruh " + count +
+        " data pengukuran dari Firebase? Tindakan ini tidak dapat dibatalkan."
+    );
+    if (!confirmed) return;
+
+    try {
+        await deleteAllFirebaseReadings();
+        allReadings = [];
+        updateDashboard();
+        alert("Seluruh data pengukuran berhasil dihapus dari Firebase.");
+    } catch (error) {
+        console.error("Delete all readings error:", error);
+        if (error?.code === "PERMISSION_DENIED" ||
+            error?.code === "database/permission-denied") {
+            alert("Tidak memiliki izin menghapus seluruh data. Periksa Firebase Realtime Database Rules.");
+        } else {
+            alert("Gagal menghapus seluruh data: " + (error.message || "Kesalahan tidak diketahui."));
+        }
+    }
+}
+
 /* =========================================
    UPDATE DASHBOARD
 ========================================= */
 function updateDashboard() {
     const filtered = getFilteredReadings();
+    const deleteAllButton = $("deleteAllReadings");
+    if (deleteAllButton) {
+        deleteAllButton.hidden = !(isAdminUser() && $("dataMode")?.value === "firebase");
+    }
     updateStatistics(filtered);
     updateHistory(filtered);
 
@@ -387,107 +432,6 @@ function exportCSV() {
 }
 
 /* =========================================
-   CHART EXPORT: PNG + CSV + XLSX + DESCRIPTION
-========================================= */
-function exportCsvContent(data, kind) {
-    const headers = kind === "temperature"
-        ? ["Tanggal dan Waktu (WIB)", "Temperature (°C)"]
-        : kind === "humidity"
-            ? ["Tanggal dan Waktu (WIB)", "Humidity (% RH)"]
-            : ["Tanggal dan Waktu (WIB)", "Temperature (°C)", "Humidity (% RH)"];
-    const rows = [headers];
-    data.forEach(item => {
-        const row = [formatWib(item.timestamp)];
-        if (kind !== "humidity") row.push(Number(item.temperature).toFixed(1));
-        if (kind !== "temperature") row.push(Number(item.humidity).toFixed(1));
-        rows.push(row);
-    });
-    return "\uFEFF" + rows.map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
-}
-
-function chartDescription(data, kind) {
-    const title = { temperature: "Grafik Tren Suhu Udara", humidity: "Grafik Tren Kelembapan Udara", combined: "Grafik Perbandingan Suhu dan Kelembapan" }[kind];
-    const lines = [
-        title, "DHT22 Outdoor Environment Monitoring", "",
-        "Tujuan: menampilkan perubahan parameter lingkungan berdasarkan waktu.",
-        "Periode: " + formatWib(data[0].timestamp) + " WIB sampai " + formatWib(data[data.length - 1].timestamp) + " WIB.",
-        "Jumlah pengukuran: " + data.length,
-        "Zona waktu: Asia/Jakarta (WIB, UTC+7).",
-        "Interval label sumbu waktu: 90 menit.",
-        "Sumber data: " + ($("dataMode")?.value === "firebase" ? "Firebase Realtime Database" : "API Device"), ""
-    ];
-    for (const [field,label,unit] of [["temperature","Suhu","°C"],["humidity","Kelembapan","% RH"]]) {
-        if ((kind === "temperature" && field === "humidity") || (kind === "humidity" && field === "temperature")) continue;
-        const values = data.map(x => Number(x[field]));
-        const avg = values.reduce((a,b)=>a+b,0)/values.length;
-        lines.push(label + " (" + unit + "): minimum " + Math.min(...values).toFixed(1) + ", maksimum " + Math.max(...values).toFixed(1) + ", rata-rata " + avg.toFixed(1) + ".");
-    }
-    lines.push("", "CSV berisi data numerik untuk analisis ulang. PNG adalah visualisasi grafik saat diekspor. XLSX berisi data, statistik, dan deskripsi.");
-    return lines.join("\r\n");
-}
-
-function createChartWorkbook(data, kind, title) {
-    if (!window.XLSX) throw new Error("Library XLSX belum termuat.");
-    const wb = XLSX.utils.book_new();
-    const rows = data.map(item => {
-        const row = { "Tanggal dan Waktu (WIB)": formatWib(item.timestamp) };
-        if (kind !== "humidity") row["Temperature (°C)"] = Number(item.temperature);
-        if (kind !== "temperature") row["Humidity (% RH)"] = Number(item.humidity);
-        return row;
-    });
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Measurement Data");
-    const stats = [["Parameter","Minimum","Maximum","Average","Unit"]];
-    for (const [field,label,unit] of [["temperature","Temperature","°C"],["humidity","Humidity","% RH"]]) {
-        if ((kind === "temperature" && field === "humidity") || (kind === "humidity" && field === "temperature")) continue;
-        const values = data.map(x => Number(x[field]));
-        stats.push([label,Math.min(...values),Math.max(...values),values.reduce((a,b)=>a+b,0)/values.length,unit]);
-    }
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stats), "Statistics");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-        ["DHT22 Outdoor Environment Monitoring"],["Export",title],
-        ["Start (WIB)",formatWib(data[0].timestamp)],["End (WIB)",formatWib(data[data.length-1].timestamp)],
-        ["Total measurements",data.length],["Timezone","Asia/Jakarta (UTC+7)"],
-        ["Time-axis label interval","90 minutes"]
-    ]), "Description");
-    return wb;
-}
-
-async function exportChartPackage(kind) {
-    const data = getFilteredReadings().filter(item =>
-        Number.isFinite(Number(item.temperature)) &&
-        Number.isFinite(Number(item.humidity)) &&
-        Number.isFinite(timestampMs(item.timestamp))
-    ).slice().sort((a,b)=>timestampMs(a.timestamp)-timestampMs(b.timestamp));
-    if (!data.length) return alert("Tidak ada data pada periode terpilih untuk diekspor.");
-    if (!window.JSZip || !window.XLSX || typeof ChartManager === "undefined") return alert("Komponen ekspor belum termuat. Muat ulang halaman.");
-    const image = ChartManager.exportImage(kind);
-    if (!image) return alert("Grafik belum tersedia.");
-    const cfg = {
-        temperature:["Temperature","Outdoor Temperature Trend"],
-        humidity:["Humidity","Outdoor Humidity Trend"],
-        combined:["Combined","Temperature and Humidity Comparison"]
-    }[kind];
-    try {
-        const zip = new JSZip();
-        const name = "DHT22_" + cfg[0] + "_Export";
-        zip.file(name + ".png", image.split(",")[1], {base64:true});
-        zip.file(name + ".csv", exportCsvContent(data,kind));
-        zip.file(name + "_Description.txt", chartDescription(data,kind));
-        const workbook = createChartWorkbook(data,kind,cfg[1]);
-        zip.file(name + ".xlsx", XLSX.write(workbook,{bookType:"xlsx",type:"array"}));
-        const blob = await zip.generateAsync({type:"blob"});
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href=url; link.download=name+".zip";
-        document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(()=>URL.revokeObjectURL(url),1500);
-    } catch(error) {
-        console.error("Chart export error:",error);
-        alert("Ekspor gagal: " + (error.message || "kesalahan tidak diketahui"));
-    }
-}
-
-/* =========================================
    THEME CONTROL
 ========================================= */
 function initializeTheme() {
@@ -540,9 +484,7 @@ function initializeEventListeners() {
     });
 
     $("exportCSV")?.addEventListener("click", exportCSV);
-    $("exportTemperature")?.addEventListener("click", () => exportChartPackage("temperature"));
-    $("exportHumidity")?.addEventListener("click", () => exportChartPackage("humidity"));
-    $("exportCombined")?.addEventListener("click", () => exportChartPackage("combined"));
+    $("deleteAllReadings")?.addEventListener("click", handleDeleteAllReadings);
 
     $("saveApi")?.addEventListener("click", () => {
         const url = $("apiUrl")?.value.trim() || "";

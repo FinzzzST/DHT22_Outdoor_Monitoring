@@ -50,17 +50,27 @@ const ChartManager = {
             .sort((a, b) => this.toDate(a.timestamp) - this.toDate(b.timestamp));
     },
 
-    buildTimeLabels(readings) {
+    buildTimeLabels(readings, anchorTimestamp) {
         if (!readings.length) return [];
 
         const intervalMs = 60 * 60 * 1000;
         const labels = [];
-        let nextLabelAt = this.toDate(readings[0].timestamp).getTime();
+        const firstDataMs = this.toDate(readings[0].timestamp).getTime();
+        const anchorMs = this.toDate(anchorTimestamp ?? readings[0].timestamp).getTime();
 
-        readings.forEach((item, index) => {
+        if (!Number.isFinite(anchorMs)) return readings.map(() => "");
+
+        // Anchor seluruh label ke pengukuran pertama yang tersimpan,
+        // bukan ke titik pertama setelah filter tanggal diterapkan.
+        let nextLabelAt = anchorMs;
+        while (nextLabelAt < firstDataMs) {
+            nextLabelAt += intervalMs;
+        }
+
+        readings.forEach(item => {
             const currentMs = this.toDate(item.timestamp).getTime();
 
-            if (index === 0 || currentMs >= nextLabelAt) {
+            if (currentMs >= nextLabelAt) {
                 labels.push(this.formatTime(item.timestamp));
                 while (nextLabelAt <= currentMs) {
                     nextLabelAt += intervalMs;
@@ -73,8 +83,8 @@ const ChartManager = {
         return labels;
     },
 
-    baseOptions(colors, readings, showLegend = false) {
-        const timeLabels = this.buildTimeLabels(readings);
+    baseOptions(colors, readings, anchorTimestamp, showLegend = false) {
+        const timeLabels = this.buildTimeLabels(readings, anchorTimestamp);
 
         return {
             responsive: true,
@@ -133,12 +143,12 @@ const ChartManager = {
         };
     },
 
-    createSingleChart(canvasId, label, color, readings, field, unit) {
+    createSingleChart(canvasId, label, color, readings, field, unit, anchorTimestamp) {
         const canvas = document.getElementById(canvasId);
         if (!canvas) return null;
 
         const colors = this.getThemeColors();
-        const options = this.baseOptions(colors, readings, false);
+        const options = this.baseOptions(colors, readings, anchorTimestamp, false);
         options.plugins.tooltip.callbacks.label = context =>
             label + ": " + Number(context.parsed.y).toFixed(1) + unit;
         options.scales.y = {
@@ -154,7 +164,7 @@ const ChartManager = {
         return new Chart(canvas, {
             type: "line",
             data: {
-                labels: this.buildTimeLabels(readings),
+                labels: this.buildTimeLabels(readings, anchorTimestamp),
                 datasets: [{
                     label,
                     data: readings.map(item => Number(item[field])),
@@ -171,12 +181,12 @@ const ChartManager = {
         });
     },
 
-    createCombinedChart(readings) {
+    createCombinedChart(readings, anchorTimestamp) {
         const canvas = document.getElementById("combinedChart");
         if (!canvas) return null;
 
         const colors = this.getThemeColors();
-        const options = this.baseOptions(colors, readings, true);
+        const options = this.baseOptions(colors, readings, anchorTimestamp, true);
 
         options.scales.y = {
             type: "linear",
@@ -207,7 +217,7 @@ const ChartManager = {
         return new Chart(canvas, {
             type: "line",
             data: {
-                labels: this.buildTimeLabels(readings),
+                labels: this.buildTimeLabels(readings, anchorTimestamp),
                 datasets: [
                     {
                         label: "Suhu",
@@ -248,22 +258,23 @@ const ChartManager = {
         combinedChart = null;
     },
 
-    render(rawReadings) {
+    render(rawReadings, anchorTimestamp = null) {
         this.destroyCharts();
 
         const readings = this.getOrderedReadings(rawReadings);
         const colors = this.getThemeColors();
+        const anchor = anchorTimestamp ?? readings[0]?.timestamp ?? null;
 
         temperatureChart = this.createSingleChart(
             "temperatureChart", "Temperature",
-            colors.temperature, readings, "temperature", " °C"
+            colors.temperature, readings, "temperature", " °C", anchor
         );
 
         humidityChart = this.createSingleChart(
             "humidityChart", "Humidity",
-            colors.humidity, readings, "humidity", " % RH"
+            colors.humidity, readings, "humidity", " % RH", anchor
         );
 
-        combinedChart = this.createCombinedChart(readings);
+        combinedChart = this.createCombinedChart(readings, anchor);
     }
 };

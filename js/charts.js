@@ -245,10 +245,5 @@ const ChartManager = {
         combinedChart = this.createCombinedChart(readings);
     },
 
-    exportImage(kind) {
-        const chart = kind === "temperature" ? temperatureChart
-            : kind === "humidity" ? humidityChart
-            : kind === "combined" ? combinedChart : null;
-        return chart ? chart.toBase64Image("image/png", 1) : null;
-    }
+
 };

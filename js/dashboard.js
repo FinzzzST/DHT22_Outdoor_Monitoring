@@ -380,7 +380,15 @@ function updateDashboard() {
             .slice()
             .sort((a, b) => timestampMs(a.timestamp) - timestampMs(b.timestamp));
 
-        ChartManager.render(chartReadings);
+        const anchorReading = allReadings
+            .filter(item => Number.isFinite(timestampMs(item.timestamp)))
+            .slice()
+            .sort((a, b) => timestampMs(a.timestamp) - timestampMs(b.timestamp))[0];
+
+        ChartManager.render(
+            chartReadings,
+            anchorReading?.timestamp ?? chartReadings[0]?.timestamp ?? null
+        );
     }
 }
 

@@ -50,42 +50,7 @@ const ChartManager = {
             .sort((a, b) => this.toDate(a.timestamp) - this.toDate(b.timestamp));
     },
 
-    buildTimeLabels(readings, anchorTimestamp) {
-        if (!readings.length) return [];
-
-        const intervalMs = 60 * 60 * 1000;
-        const labels = [];
-        const firstDataMs = this.toDate(readings[0].timestamp).getTime();
-        const anchorMs = this.toDate(anchorTimestamp ?? readings[0].timestamp).getTime();
-
-        if (!Number.isFinite(anchorMs)) return readings.map(() => "");
-
-        // Anchor seluruh label ke pengukuran pertama yang tersimpan,
-        // bukan ke titik pertama setelah filter tanggal diterapkan.
-        let nextLabelAt = anchorMs;
-        while (nextLabelAt < firstDataMs) {
-            nextLabelAt += intervalMs;
-        }
-
-        readings.forEach(item => {
-            const currentMs = this.toDate(item.timestamp).getTime();
-
-            if (currentMs >= nextLabelAt) {
-                labels.push(this.formatTime(item.timestamp));
-                while (nextLabelAt <= currentMs) {
-                    nextLabelAt += intervalMs;
-                }
-            } else {
-                labels.push("");
-            }
-        });
-
-        return labels;
-    },
-
-    baseOptions(colors, readings, anchorTimestamp, showLegend = false) {
-        const timeLabels = this.buildTimeLabels(readings, anchorTimestamp);
-
+    baseOptions(colors, readings, showLegend = false) {
         return {
             responsive: true,
             maintainAspectRatio: false,
@@ -126,14 +91,17 @@ const ChartManager = {
                     ticks: {
                         color: colors.text,
                         autoSkip: false,
-                        minRotation: 35,
-                        maxRotation: 45,
-                        align: "inner",
-                        padding: 8,
-                        callback: function(value) {
-                            const labelIndex = Number(value);
-                            return Number.isInteger(labelIndex)
-                                ? (timeLabels[labelIndex] || "")
+                        maxRotation: 0,
+                        callback: (value, index) => {
+                            const item = readings[index];
+                            if (!item) return "";
+                            const first = this.toDate(readings[0].timestamp).getTime();
+                            const current = this.toDate(item.timestamp).getTime();
+                            const interval = 90 * 60 * 1000;
+                            const elapsed = current - first;
+                            const nearest = Math.round(elapsed / interval);
+                            return index === 0 || Math.abs(elapsed - nearest * interval) < 60 * 1000
+                                ? this.formatTime(item.timestamp)
                                 : "";
                         }
                     },
@@ -143,12 +111,12 @@ const ChartManager = {
         };
     },
 
-    createSingleChart(canvasId, label, color, readings, field, unit, anchorTimestamp) {
+    createSingleChart(canvasId, label, color, readings, field, unit) {
         const canvas = document.getElementById(canvasId);
         if (!canvas) return null;
 
         const colors = this.getThemeColors();
-        const options = this.baseOptions(colors, readings, anchorTimestamp, false);
+        const options = this.baseOptions(colors, readings, false);
         options.plugins.tooltip.callbacks.label = context =>
             label + ": " + Number(context.parsed.y).toFixed(1) + unit;
         options.scales.y = {
@@ -164,7 +132,7 @@ const ChartManager = {
         return new Chart(canvas, {
             type: "line",
             data: {
-                labels: this.buildTimeLabels(readings, anchorTimestamp),
+                labels: readings.map(item => this.formatTime(item.timestamp)),
                 datasets: [{
                     label,
                     data: readings.map(item => Number(item[field])),
@@ -181,12 +149,12 @@ const ChartManager = {
         });
     },
 
-    createCombinedChart(readings, anchorTimestamp) {
+    createCombinedChart(readings) {
         const canvas = document.getElementById("combinedChart");
         if (!canvas) return null;
 
         const colors = this.getThemeColors();
-        const options = this.baseOptions(colors, readings, anchorTimestamp, true);
+        const options = this.baseOptions(colors, readings, true);
 
         options.scales.y = {
             type: "linear",
@@ -217,7 +185,7 @@ const ChartManager = {
         return new Chart(canvas, {
             type: "line",
             data: {
-                labels: this.buildTimeLabels(readings, anchorTimestamp),
+                labels: readings.map(item => this.formatTime(item.timestamp)),
                 datasets: [
                     {
                         label: "Suhu",
@@ -258,23 +226,24 @@ const ChartManager = {
         combinedChart = null;
     },
 
-    render(rawReadings, anchorTimestamp = null) {
+    render(rawReadings) {
         this.destroyCharts();
 
         const readings = this.getOrderedReadings(rawReadings);
         const colors = this.getThemeColors();
-        const anchor = anchorTimestamp ?? readings[0]?.timestamp ?? null;
 
         temperatureChart = this.createSingleChart(
             "temperatureChart", "Temperature",
-            colors.temperature, readings, "temperature", " °C", anchor
+            colors.temperature, readings, "temperature", " °C"
         );
 
         humidityChart = this.createSingleChart(
             "humidityChart", "Humidity",
-            colors.humidity, readings, "humidity", " % RH", anchor
+            colors.humidity, readings, "humidity", " % RH"
         );
 
-        combinedChart = this.createCombinedChart(readings, anchor);
-    }
+        combinedChart = this.createCombinedChart(readings);
+    },
+
+
 };

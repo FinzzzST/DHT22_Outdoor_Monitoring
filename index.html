@@ -16,6 +16,9 @@
 
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <!-- Export libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
 
 <body>
@@ -268,6 +271,7 @@
                             </div>
 
                             <span class="chart-unit">°C</span>
+                            <button class="btn-secondary chart-export-button" id="exportTemperature" type="button">↓ Export</button>
                         </div>
 
                         <div class="chart-container">
@@ -286,6 +290,7 @@
                             </div>
 
                             <span class="chart-unit">% RH</span>
+                            <button class="btn-secondary chart-export-button" id="exportHumidity" type="button">↓ Export</button>
                         </div>
 
                         <div class="chart-container">
@@ -305,6 +310,7 @@
                             <p>Perbandingan perubahan suhu dan kelembapan pada waktu pengukuran yang sama.</p>
                         </div>
                         <span class="chart-unit">°C / % RH</span>
+                        <button class="btn-secondary chart-export-button" id="exportCombined" type="button">↓ Export</button>
                     </div>
                     <div class="chart-container combined-chart-container">
                         <canvas id="combinedChart" aria-label="Grafik gabungan suhu dan kelembapan" role="img"></canvas>

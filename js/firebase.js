@@ -107,6 +107,20 @@ async function deleteFirebaseReading(key) {
     await remove(readingRef);
 }
 
+/* DELETE ALL MEASUREMENTS */
+async function deleteAllFirebaseReadings() {
+    if (!auth.currentUser) {
+        throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
+    }
+
+    if (!isAdminUser()) {
+        throw new Error("Hanya pengembang yang dapat menghapus data.");
+    }
+
+    const readingsRef = ref(database, "DHT22_Monitoring/readings");
+    await remove(readingsRef);
+}
+
 /* EXPORT FIREBASE SERVICES */
 export {
     app,
@@ -119,5 +133,6 @@ export {
     logoutUser,
     observeAuth,
     getFirebaseReadings,
-    deleteFirebaseReading
+    deleteFirebaseReading,
+    deleteAllFirebaseReadings
 };

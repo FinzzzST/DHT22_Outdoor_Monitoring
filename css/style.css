@@ -1450,3 +1450,29 @@ body.dark-mode .settings-note {
 }
 
 
+
+
+/* History action buttons */
+.history-header {
+    flex-wrap: wrap;
+}
+
+.history-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.history-actions [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 480px) {
+    .history-actions {
+        width: 100%;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+}

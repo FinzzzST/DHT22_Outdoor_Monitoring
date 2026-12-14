@@ -1,2 +1,4 @@
-
 .firebase/
+
+# Konfigurasi privat Firebase dan akun lokal
+js/private-config.js

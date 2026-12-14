@@ -1,53 +1,49 @@
 # Integrasi ESP32 ke Firebase (DHT22 Monitoring)
 
-Folder ini berisi firmware ESP32 dan aturan database yang **nyambung** dengan
-dashboard di root repo ini.
+## Kontrak data
 
-## Kontrak data (jangan diubah)
-Dashboard membaca:
-```
-DHT22_Monitoring/readings/<epoch_ms> = { "temperature": <number>, "humidity": <number> }
-```
-- `epoch_ms` = waktu dalam **milidetik** (angka digit, 13 digit).
-- Dihasilkan dari RTC DS3231 (`unixtime * 1000`).
+Dashboard membaca data pada path DHT22_Monitoring/readings/<epoch_ms> dengan field temperature dan humidity. Timestamp menggunakan milidetik Unix dari RTC DS3231.
 
-## Langkah pakai
+## Konfigurasi dashboard lokal
 
-### 1. Isi konfigurasi di `dht22_firebase/dht22_firebase.ino`
-```cpp
-const char* WIFI_SSID = "NAMA_WIFI_KAMU";
-const char* WIFI_PASS = "PASSWORD_WIFI_KAMU";
-const char* FIREBASE_HOST = "dht22-monitoring-5f07c-default-rtdb.asia-southeast1.firebasedatabase.app";
-```
-`FIREBASE_HOST` diambil dari `databaseURL` di `js/firebase.js` (tanpa `https://`).
+1. Salin js/private-config.example.js menjadi js/private-config.js.
+2. Isi Firebase Web Config, email admin, dan email viewer di file lokal.
+3. Jangan unggah js/private-config.js ke GitHub.
 
-### 2. Pasang Firebase Rules
-1. Buka Firebase Console -> Realtime Database -> tab **Rules**.
-2. Tempel isi `firebase-rules.json`, lalu **Publish**.
+## Konfigurasi firmware ESP32
 
-Penjelasan rules:
-- `readings .read = auth != null` -> dashboard (setelah login) bisa baca.
-- `$reading .write = auth.token.email == '<ADMIN>' || !data.exists()`
-  - **ESP32** (tanpa login) boleh **menambah** data baru.
-  - **Admin/pengembang** boleh menghapus & mengubah.
-  - **Viewer** (login biasa) **TIDAK bisa** hapus/ubah data lama.
-- `.validate` -> hanya menerima `temperature` & `humidity` berupa angka.
+Isi SSID dan password Wi-Fi pada firmware lokal:
+- WIFI_SSID = "NAMA_WIFI_KAMU"
+- WIFI_PASS = "PASSWORD_WIFI_KAMU"
 
-### 2b. Akun Firebase Auth (admin vs viewer)
-- **Admin (kamu):** `muhammaddhafintaufiqurahman@gmail.com` (akun lama).
-- **Viewer (tim):** buat **akun baru** di Firebase Console ->
-  Authentication -> Add user. Lalu isi email itu di `js/auth.js`:
-  ```js
-  const VIEWER_EMAIL = "email-viewer-kamu@domain.com";
-  ```
-- Login dashboard:
-  - username `dafin`  + password admin  -> bisa hapus data
-  - username `DaboTeam` + password viewer -> read-only
+Sesuaikan FIREBASE_HOST dengan alamat Realtime Database project.
 
-### 3. Wiring
+## Firebase Rules
+
+Sebelum menerbitkan esp32/firebase-rules.json melalui Firebase Console, ganti YOUR_ADMIN_EMAIL dengan email admin Firebase Auth yang benar.
+
+Rules:
+- Pengguna yang login dapat membaca data.
+- ESP32 tanpa login dapat menambahkan data baru.
+- Admin dapat mengubah atau menghapus data.
+- Data hanya menerima temperature dan humidity berupa angka.
+
+## Akun Firebase Auth
+
+Buat akun viewer melalui Firebase Console -> Authentication -> Add user.
+Isi email admin dan viewer pada js/private-config.js.
+
+Username dashboard tetap:
+- dafin: akun admin.
+- DaboTeam: akun viewer.
+
+Password akun dimasukkan saat login dan tidak disimpan di source code.
+
+## Wiring
+
 | Komponen | Pin ESP32 |
 |---|---|
-| DHT22 data | GPIO 4 (pull-up 10k ke 3.3V) |
+| DHT22 data | GPIO 4 |
 | OLED SDA | GPIO 21 |
 | OLED SCL | GPIO 22 |
 | DS3231 SDA | GPIO 21 |
@@ -57,25 +53,14 @@ Penjelasan rules:
 | microSD MISO | GPIO 19 |
 | microSD MOSI | GPIO 23 |
 
-OLED (0x3C) & DS3231 (0x68) berbagi bus I2C yang sama.
+OLED (0x3C) dan DS3231 (0x68) berbagi bus I2C.
 
-### 4. Upload
-- Board: **ESP32 Dev Module**
-- Library: `DHT sensor library` + `Adafruit Unified Sensor`, `RTClib`,
-  `Adafruit SSD1306`, `Adafruit GFX`.
-- Upload, buka Serial Monitor (115200 baud).
+## Upload
 
-## Tes cepat tanpa ESP32 (PowerShell)
-Ganti `<epoch_ms>` dengan angka (mis. `1765450000000`):
-```powershell
-curl -X PUT "https://dht22-monitoring-5f07c-default-rtdb.asia-southeast1.firebasedatabase.app/DHT22_Monitoring/readings/1765450000000.json" `
-  -H "Content-Type: application/json" `
-  -d '{\"temperature\":29.5,\"humidity\":65.0}'
-```
-Kalau berhasil, data langsung muncul di dashboard setelah refresh (<=30 detik).
+Board: ESP32 Dev Module. Library: DHT sensor library, Adafruit Unified Sensor, RTClib, Adafruit SSD1306, dan Adafruit GFX.
 
 ## Catatan keamanan
-- `setInsecure()` pada HTTPS melewati verifikasi sertifikat. Cukup untuk tugas,
-  tapi untuk produksi pakai root CA Google.
-- Siapa pun yang tahu URL database bisa **menambah** data (tidak bisa hapus/ubah).
-  Untuk produksi, buat akun Firebase Auth khusus perangkat dan pakai token.
+
+- setInsecure() melewati verifikasi sertifikat HTTPS; untuk produksi gunakan root CA.
+- Rules saat ini mengizinkan perangkat tanpa autentikasi menambahkan data baru. Untuk produksi, gunakan akun Firebase Auth khusus perangkat.
+- Firebase Web API Key bukan password. Pemisahan file ini membersihkan repository, tetapi key tetap dapat terlihat oleh browser ketika aplikasi web dijalankan.

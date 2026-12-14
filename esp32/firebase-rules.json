@@ -4,7 +4,7 @@
       "readings": {
         ".read": "auth != null",
         "$reading": {
-          ".write": "auth.token.email == 'muhammaddhafintaufiqurahman@gmail.com' || !data.exists()",
+          ".write": "auth != null && (auth.uid == '7IxCdXwzavcgDN6U1eXyWDmqq8a2' || !data.exists())",
           ".validate": "newData.hasChildren(['temperature','humidity']) && newData.child('temperature').isNumber() && newData.child('humidity').isNumber()"
         }
       }

@@ -388,6 +388,21 @@
                         </div>
 
                         <div class="history-actions">
+                            <label class="selection-control" id="selectionControl" for="selectAllReadings" hidden>
+                                <input type="checkbox" id="selectAllReadings">
+                                <span>Pilih semua yang tampil</span>
+                            </label>
+
+                            <span class="selected-count" id="selectedCount" hidden>0 dipilih</span>
+
+                            <button
+                                class="btn-secondary"
+                                id="deleteSelectedReadings"
+                                type="button"
+                                hidden>
+                                Hapus Terpilih
+                            </button>
+
                             <button
                                 class="btn-primary"
                                 id="exportCSV"
@@ -413,6 +428,7 @@
 
                             <thead>
                                 <tr>
+                                    <th id="selectionHeader" hidden>Pilih</th>
                                     <th>No.</th>
                                     <th>Timestamp</th>
                                     <th>Temperature</th>

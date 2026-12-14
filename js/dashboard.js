@@ -12,6 +12,7 @@ import {
 ========================================= */
 
 let allReadings = [];
+let selectedReadingKeys = new Set();
 let apiTimer = null;
 let firebaseTimer = null;
 
@@ -217,14 +218,16 @@ function updateHistory(data) {
 
     const canDelete = isAdminUser() && $("dataMode")?.value === "firebase";
     const actionHeader = $("actionHeader");
+    const selectionHeader = $("selectionHeader");
     if (actionHeader) actionHeader.hidden = !canDelete;
+    if (selectionHeader) selectionHeader.hidden = !canDelete;
 
     body.innerHTML = "";
 
     if (data.length === 0) {
         body.innerHTML = `
             <tr>
-                <td colspan="${canDelete ? 6 : 5}" class="empty-state">
+                <td colspan="${canDelete ? 7 : 5}" class="empty-state">
                     Tidak ada data pengukuran.
                 </td>
             </tr>
@@ -239,6 +242,26 @@ function updateHistory(data) {
 
     displayData.forEach((item, index) => {
         const row = document.createElement("tr");
+        if (canDelete) {
+            const selectionCell = document.createElement("td");
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.className = "reading-select-checkbox";
+            checkbox.checked = selectedReadingKeys.has(String(item.key));
+            checkbox.disabled = !item.key;
+            checkbox.setAttribute("aria-label", "Pilih data " + formatWib(item.timestamp));
+            checkbox.addEventListener("change", () => {
+                if (checkbox.checked) {
+                    selectedReadingKeys.add(String(item.key));
+                } else {
+                    selectedReadingKeys.delete(String(item.key));
+                }
+                updateSelectionControls();
+            });
+            selectionCell.appendChild(checkbox);
+            row.appendChild(selectionCell);
+        }
+
         const values = [
             data.length - index,
             formatWib(item.timestamp) + " WIB",
@@ -302,6 +325,7 @@ async function handleDeleteReading(item) {
     try {
         await deleteFirebaseReading(item.key);
         allReadings = allReadings.filter(reading => reading.key !== item.key);
+        selectedReadingKeys.delete(String(item.key));
         updateDashboard();
         alert("Data berhasil dihapus dari Firebase.");
     } catch (error) {
@@ -313,6 +337,92 @@ async function handleDeleteReading(item) {
         } else {
             alert("Gagal menghapus data: " + (error.message || "Kesalahan tidak diketahui."));
         }
+    }
+}
+
+function updateSelectionControls() {
+    const canManage = isAdminUser() && $("dataMode")?.value === "firebase";
+    const visibleKeys = getFilteredReadings()
+        .map(item => String(item.key || ""))
+        .filter(Boolean);
+    const selectedCount = selectedReadingKeys.size;
+    const selectAll = $("selectAllReadings");
+    const selectAllLabel = $("selectionControl");
+    const selectedCountLabel = $("selectedCount");
+    const deleteSelectedButton = $("deleteSelectedReadings");
+
+    if (selectAllLabel) selectAllLabel.hidden = !canManage;
+    if (selectedCountLabel) {
+        selectedCountLabel.hidden = !canManage;
+        selectedCountLabel.textContent = selectedCount + " dipilih";
+    }
+    if (deleteSelectedButton) {
+        deleteSelectedButton.hidden = !canManage || selectedCount === 0;
+        deleteSelectedButton.textContent = "Hapus Terpilih (" + selectedCount + ")";
+    }
+    if (selectAll) {
+        const allVisibleSelected = visibleKeys.length > 0 &&
+            visibleKeys.every(key => selectedReadingKeys.has(key));
+        selectAll.checked = allVisibleSelected;
+        selectAll.indeterminate = !allVisibleSelected &&
+            visibleKeys.some(key => selectedReadingKeys.has(key));
+        selectAll.disabled = !canManage || visibleKeys.length === 0;
+    }
+}
+
+async function handleDeleteSelectedReadings() {
+    if (!isAdminUser()) {
+        alert("Hanya pengembang yang dapat menghapus data.");
+        return;
+    }
+
+    if ($("dataMode")?.value !== "firebase") {
+        alert("Penghapusan hanya tersedia pada mode Firebase.");
+        return;
+    }
+
+    const keys = [...selectedReadingKeys];
+    if (keys.length === 0) {
+        alert("Pilih minimal satu data yang ingin dihapus.");
+        return;
+    }
+
+    const confirmed = confirm(
+        "Hapus " + keys.length +
+        " data terpilih dari Firebase? Data yang dihapus tidak dapat dipulihkan dari dashboard."
+    );
+    if (!confirmed) return;
+
+    const results = await Promise.allSettled(
+        keys.map(key => deleteFirebaseReading(key))
+    );
+    const deletedKeys = [];
+    const failedKeys = [];
+
+    results.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+            deletedKeys.push(keys[index]);
+        } else {
+            failedKeys.push(keys[index]);
+            console.error("Delete selected reading error (" + keys[index] + "):", result.reason);
+        }
+    });
+
+    if (deletedKeys.length > 0) {
+        const deletedSet = new Set(deletedKeys);
+        allReadings = allReadings.filter(item => !deletedSet.has(String(item.key)));
+        deletedKeys.forEach(key => selectedReadingKeys.delete(key));
+    }
+
+    updateDashboard();
+
+    if (failedKeys.length === 0) {
+        alert(deletedKeys.length + " data berhasil dihapus.");
+    } else {
+        alert(
+            deletedKeys.length + " data berhasil dihapus, sedangkan " +
+            failedKeys.length + " data gagal dihapus. Periksa Firebase Rules dan koneksi."
+        );
     }
 }
 
@@ -342,6 +452,7 @@ async function handleDeleteAllReadings() {
     try {
         await deleteAllFirebaseReadings();
         allReadings = [];
+        selectedReadingKeys.clear();
         updateDashboard();
         alert("Seluruh data pengukuran berhasil dihapus dari Firebase.");
     } catch (error) {
@@ -360,12 +471,17 @@ async function handleDeleteAllReadings() {
 ========================================= */
 function updateDashboard() {
     const filtered = getFilteredReadings();
+    const visibleKeys = new Set(filtered.map(item => String(item.key || "")).filter(Boolean));
+    for (const key of selectedReadingKeys) {
+        if (!visibleKeys.has(key)) selectedReadingKeys.delete(key);
+    }
     const deleteAllButton = $("deleteAllReadings");
     if (deleteAllButton) {
         deleteAllButton.hidden = !(isAdminUser() && $("dataMode")?.value === "firebase");
     }
     updateStatistics(filtered);
     updateHistory(filtered);
+    updateSelectionControls();
 
     if (
         typeof ChartManager !== "undefined" &&
@@ -493,6 +609,20 @@ function initializeEventListeners() {
 
     $("exportCSV")?.addEventListener("click", exportCSV);
     $("deleteAllReadings")?.addEventListener("click", handleDeleteAllReadings);
+    $("deleteSelectedReadings")?.addEventListener("click", handleDeleteSelectedReadings);
+    $("selectAllReadings")?.addEventListener("change", event => {
+        const visibleKeys = getFilteredReadings()
+            .map(item => String(item.key || ""))
+            .filter(Boolean);
+
+        if (event.target.checked) {
+            visibleKeys.forEach(key => selectedReadingKeys.add(key));
+        } else {
+            visibleKeys.forEach(key => selectedReadingKeys.delete(key));
+        }
+
+        updateDashboard();
+    });
 
     $("saveApi")?.addEventListener("click", () => {
         const url = $("apiUrl")?.value.trim() || "";

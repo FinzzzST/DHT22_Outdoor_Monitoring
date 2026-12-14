@@ -4,7 +4,7 @@
       "readings": {
         ".read": "auth != null",
         "$reading": {
-          ".write": "auth != null && (auth.uid == '7IxCdXwzavcgDN6U1eXyWDmqq8a2' || !data.exists())",
+          ".write": "!data.exists() || (auth != null && auth.uid == '7IxCdXwzavcgDN6U1eXyWDmqq8a2')",
           ".validate": "newData.hasChildren(['temperature','humidity']) && newData.child('temperature').isNumber() && newData.child('humidity').isNumber()"
         }
       }

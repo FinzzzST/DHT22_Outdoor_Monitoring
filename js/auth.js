@@ -5,8 +5,7 @@
 import {
     loginUser,
     logoutUser,
-    observeAuth,
-    ADMIN_EMAIL
+    observeAuth
 } from "./firebase.js";
 
 import {
@@ -16,28 +15,14 @@ import {
 
 import { loadSidebar } from "./sidebar.js";
 
-/* LOGIN CONFIGURATION
-   Map "username dashboard" -> akun Firebase (email + peran).
-   - GANTI email viewer di bawah dengan akun tim yang kamu buat di Firebase Auth.
-   - Username "dafin" memakai akun ADMIN (email pribadi kamu) -> bisa hapus data.
-*/
-const VIEWER_EMAIL = "user45@gmail.com";
-
-const ACCOUNT_MAP = {
-    DaboTeam: { email: VIEWER_EMAIL, role: "viewer" },
-    dafin: { email: ADMIN_EMAIL, role: "admin" }
-};
-
-/* ELEMENTS */
 const loginForm = document.getElementById("loginForm");
-const loginUsername = document.getElementById("loginUsername");
+const loginEmail = document.getElementById("loginEmail");
 const loginPassword = document.getElementById("loginPassword");
 const loginError = document.getElementById("loginError");
 const loginButton = document.getElementById("loginButton");
 
 let dashboardInitialized = false;
 
-/* LOAD SIDEBAR ONCE */
 const sidebarReady = loadSidebar()
     .then(() => true)
     .catch(error => {
@@ -45,13 +30,10 @@ const sidebarReady = loadSidebar()
         return false;
     });
 
-/* AUTH STATE */
 observeAuth(async user => {
     if (user) {
         document.body.classList.add("authenticated");
-
         if (loginError) loginError.textContent = "";
-
         await sidebarReady;
 
         if (!dashboardInitialized) {
@@ -59,7 +41,7 @@ observeAuth(async user => {
             dashboardInitialized = true;
         }
 
-        console.log("User authenticated:", user.email);
+        console.log("User authenticated.");
     } else {
         document.body.classList.remove("authenticated");
         stopTimers();
@@ -69,44 +51,33 @@ observeAuth(async user => {
     }
 });
 
-/* LOGIN */
 loginForm?.addEventListener("submit", async event => {
     event.preventDefault();
 
-    const username = loginUsername?.value.trim();
+    const email = loginEmail?.value.trim();
     const password = loginPassword?.value ?? "";
 
-    if (!username || !password) {
-        if (loginError) loginError.textContent = "Masukkan username dan password.";
-        return;
-    }
-
-    const account = Object.entries(ACCOUNT_MAP).find(
-        ([name]) => name.toLowerCase() === username.toLowerCase()
-    )?.[1];
-
-    if (!account) {
-        if (loginError) loginError.textContent = "Username atau password salah.";
+    if (!email || !password) {
+        if (loginError) loginError.textContent = "Masukkan email dan password.";
         return;
     }
 
     if (loginError) loginError.textContent = "";
-
     if (loginButton) {
         loginButton.disabled = true;
         loginButton.textContent = "Signing in...";
     }
 
     try {
-        await loginUser(account.email, password);
+        await loginUser(email, password);
         console.log("Login berhasil.");
     } catch (error) {
         console.error("Login error:", error);
 
         const errorMessages = {
-            "auth/invalid-credential": "Username atau password salah.",
-            "auth/user-not-found": "Username atau password salah.",
-            "auth/wrong-password": "Username atau password salah.",
+            "auth/invalid-credential": "Email atau password salah.",
+            "auth/user-not-found": "Email atau password salah.",
+            "auth/wrong-password": "Email atau password salah.",
             "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
             "auth/network-request-failed": "Koneksi internet bermasalah.",
             "auth/operation-not-allowed": "Metode login Firebase belum diaktifkan.",
@@ -127,7 +98,6 @@ loginForm?.addEventListener("submit", async event => {
     }
 });
 
-/* LOGOUT */
 sidebarReady.then(() => {
     const logoutButton = document.getElementById("logoutButton");
 

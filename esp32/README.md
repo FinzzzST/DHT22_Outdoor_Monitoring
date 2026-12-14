@@ -27,9 +27,9 @@ const char* FIREBASE_HOST = "dht22-monitoring-5f07c-default-rtdb.asia-southeast1
 
 Penjelasan rules:
 - `readings .read = auth != null` -> dashboard (setelah login) bisa baca.
-- `$reading .write = auth != null && (auth.uid == 'UID_ADMIN_DI_FIREBASE' || !data.exists())`
-  - **ESP32** (tanpa login) boleh **menambah** data baru.
-  - **Admin/pengembang** dengan UID yang ditetapkan pada Firebase Rules boleh menghapus & mengubah.
+- `$reading .write = !data.exists() || (auth != null && auth.uid == 'UID_ADMIN_DI_FIREBASE')`
+  - **ESP32** (tanpa login) tetap boleh **menambah** data baru. Ini kompatibel dengan firmware saat ini, tetapi berarti endpoint masih dapat menerima penambahan data dari pihak lain.
+  - **Admin/pengembang** dengan UID yang ditetapkan pada Firebase Rules boleh menghapus & mengubah data lama.
   - **Viewer** (login biasa) **TIDAK bisa** hapus/ubah data lama.
 - `.validate` -> hanya menerima `temperature` & `humidity` berupa angka.
 

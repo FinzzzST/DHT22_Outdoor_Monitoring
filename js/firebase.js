@@ -34,15 +34,11 @@ const auth = getAuth(app);
 const database = getDatabase(app);
 
 /* ADMIN (PENGEMBANG) */
-// Hanya akun dengan email ini yang boleh menghapus data (lihat Firebase Rules).
-const ADMIN_EMAIL = "muhammaddhafintaufiqurahman@gmail.com";
-
-function getCurrentUserEmail() {
-    return (auth.currentUser?.email || "").toLowerCase();
-}
+// UID digunakan sebagai identitas akun admin; bukan password atau token autentikasi.
+const ADMIN_UID = "7IxCdXwzavcgDN6U1eXyWDmqq8a2";
 
 function isAdminUser() {
-    return getCurrentUserEmail() === ADMIN_EMAIL.toLowerCase();
+    return Boolean(auth.currentUser?.uid) && auth.currentUser.uid === ADMIN_UID;
 }
 
 /* AUTHENTICATION */
@@ -126,8 +122,7 @@ export {
     app,
     auth,
     database,
-    ADMIN_EMAIL,
-    getCurrentUserEmail,
+    ADMIN_UID,
     isAdminUser,
     loginUser,
     logoutUser,

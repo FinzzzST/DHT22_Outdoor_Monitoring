@@ -1,2 +1,9 @@
 
 .firebase/
+
+# Local secrets and private configuration
+secrets.h
+private-config.js
+.env
+.env.*
+!.env.example

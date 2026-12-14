@@ -19,7 +19,7 @@ const char* WIFI_SSID = "NAMA_WIFI_KAMU";
 const char* WIFI_PASS = "PASSWORD_WIFI_KAMU";
 const char* FIREBASE_HOST = "dht22-monitoring-5f07c-default-rtdb.asia-southeast1.firebasedatabase.app";
 ```
-`FIREBASE_HOST` diambil dari `databaseURL` di `js/firebase.js` (tanpa `https://`).
+`FIREBASE_HOST` diambil dari `databaseURL` di `js/firebase.js` (tanpa `https://`). Firebase Web API Key pada konfigurasi frontend bukan password; pembatasan akses tetap wajib dilakukan melalui Firebase Authentication, Realtime Database Rules, dan pembatasan API key di Google Cloud.
 
 ### 2. Pasang Firebase Rules
 1. Buka Firebase Console -> Realtime Database -> tab **Rules**.
@@ -27,22 +27,16 @@ const char* FIREBASE_HOST = "dht22-monitoring-5f07c-default-rtdb.asia-southeast1
 
 Penjelasan rules:
 - `readings .read = auth != null` -> dashboard (setelah login) bisa baca.
-- `$reading .write = auth.token.email == '<ADMIN>' || !data.exists()`
+- `$reading .write = auth != null && (auth.uid == 'UID_ADMIN_DI_FIREBASE' || !data.exists())`
   - **ESP32** (tanpa login) boleh **menambah** data baru.
-  - **Admin/pengembang** boleh menghapus & mengubah.
+  - **Admin/pengembang** dengan UID yang ditetapkan pada Firebase Rules boleh menghapus & mengubah.
   - **Viewer** (login biasa) **TIDAK bisa** hapus/ubah data lama.
 - `.validate` -> hanya menerima `temperature` & `humidity` berupa angka.
 
 ### 2b. Akun Firebase Auth (admin vs viewer)
-- **Admin (kamu):** `muhammaddhafintaufiqurahman@gmail.com` (akun lama).
-- **Viewer (tim):** buat **akun baru** di Firebase Console ->
-  Authentication -> Add user. Lalu isi email itu di `js/auth.js`:
-  ```js
-  const VIEWER_EMAIL = "email-viewer-kamu@domain.com";
-  ```
-- Login dashboard:
-  - username `dafin`  + password admin  -> bisa hapus data
-  - username `DaboTeam` + password viewer -> read-only
+- Buat akun admin dan viewer melalui Firebase Console -> Authentication -> Add user.
+- Login dashboard menggunakan **email dan password Firebase Auth** masing-masing.
+- Hak hapus data ditentukan oleh UID admin pada Firebase Rules dan pemeriksaan antarmuka dashboard. Akun viewer tetap read-only.
 
 ### 3. Wiring
 | Komponen | Pin ESP32 |
